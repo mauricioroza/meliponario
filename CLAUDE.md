@@ -43,6 +43,7 @@ Coleções (`COL`): `colonias`, `iscas`, `eventos`, `adiados`, `config` (documen
 - `colonias` guarda o ponto de chegada. Se veio de isca, esses campos são os da isca e **não mudam depois**
 - Transferência e mudança levam o lugar novo em `dados` (`para`, `local`, `lat`, `lon`, `prec`, `az`, `vira`). Para corrigir o lugar atual, use `gravaLugar()`; para corrigir a isca, a folha `era`
 - Azimute: `{v: graus lidos, r: 'm' magnético | 'g' geográfico, q: data}`. O geográfico é calculado por `declina()` (WMM2025, válido até o fim de 2029). Trocar os coeficientes quando sair o WMM2030
+- Revisão de isca: evento `revisaisca` com `isca` (id) e `colonia` vazia; `dados`: `ocup`, `estado`, `achou`. `revisoes(id)` lista e `ocupada(i)` lê a última. Só `ocupou` cria a colônia. A foto inicial é `foto`, no documento da isca
 - Foto: `{k: código do app, a: id em assets}`. A mesma foto pode estar na revisão e na exibição: só apague o arquivo por `limpaFotos()`, que confere `usada()`
 
 ## Regras do código

@@ -1,5 +1,5 @@
 // Gerado por montar.js. Guarda o app inteiro para abrir sem internet.
-const V='meliponario-5ffb338cc7',ARQ=["./","index.html","leaflet.js","leaflet.css","manifest.webmanifest","icone.svg","icone-192.png","icone-512.png"];
+const V='meliponario-2b0ffd963f',ARQ=["./","index.html","leaflet.js","leaflet.css","manifest.webmanifest","icone.svg","icone-192.png","icone-512.png"];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(ARQ)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('meliponario-')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).hostname==='tile.openstreetmap.org')return; // imagens do mapa: só o cache normal do navegador, como pede a política do OpenStreetMap

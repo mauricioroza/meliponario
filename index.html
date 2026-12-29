@@ -57,6 +57,8 @@ button.ret{padding:0;aspect-ratio:1;min-height:0}button.ret img{border-radius:12
 .ev{width:100%;text-align:left;background:none;padding:12px 0;border-radius:0;display:grid;grid-template-columns:62px 1fr;gap:10px;align-items:start}
 .lista.e li{padding:0}
 .at{color:var(--red);font-weight:600}
+.ini{display:flex;gap:12px;align-items:center;margin-top:12px}.lista li>.lista.e{margin-top:12px}.lista .lista li:last-child{border-bottom:0}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline;text-underline-offset:3px}summary::before{content:'+';width:20px;font-weight:700}details[open]>summary::before{content:'−'}
 .fatos{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px 20px;margin:16px 0}
 .fatos dt{font-size:14px;color:var(--soft)}.fatos dd{margin:0;font-weight:600}
 nav{position:fixed;inset:auto 0 0 0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px));z-index:5}
@@ -159,7 +161,7 @@ const opEsp=g=>Object.keys(ESP).filter(k=>!ESP[k].gen===!g).map(k=>[k,especie(k)
 const ESPECIES=[['','Escolha a espécie'],{g:'Mais cadastradas no Paraná',o:opEsp(0)},{g:'Se ainda não identificou',o:opEsp(1)}];
 const PADRAO={rev:20,iMin:30,iMax:90,atr:30};
 const CORES={madeira:['#d9a066','#b57a43'],branca:['#fbf7ee','#d8cfbf'],azul:['#4f9bd1','#2f739f'],amarela:['#ffe07a','#dcae2c'],verde:['#6fae5c','#4c8540']};
-const TIPO={inspecao:'Inspeção',alimentacao:'Alimentação',transferencia:'Transferência',divisao:'Divisão',doacao:'Doou para outra colônia',reforco:'Reforço',mudanca:'Mudança de lugar',colheita:'Colheita',contagem:'Contagem de voo',nota:'Anotação',lembrete:'Lembrete',fim:'Encerramento'};
+const TIPO={inspecao:'Inspeção',alimentacao:'Alimentação',transferencia:'Transferência',divisao:'Divisão',doacao:'Doou para outra colônia',reforco:'Reforço',mudanca:'Mudança de lugar',revisaisca:'Revisão da isca',colheita:'Colheita',contagem:'Contagem de voo',nota:'Anotação',lembrete:'Lembrete',fim:'Encerramento'};
 
 /* ---------- estado ---------- */
 const COL=['colonias','iscas','eventos','adiados','config'];
@@ -170,6 +172,8 @@ let loja=null,baixador=null;
 const cfg=()=>D.config.geral||{};
 const prazo=e=>({...PADRAO,ml:ESP[e]?.ml,...(cfg().prazos?.[e]||{})});
 const eventos=(id,tipo)=>Object.values(D.eventos).filter(e=>(!id||e.colonia===id)&&(!tipo||e.tipo===tipo)).sort((a,b)=>b.quando.localeCompare(a.quando)||(b.criado||'').localeCompare(a.criado||''));
+/* revisões de uma isca, da mais nova para a mais antiga: eventos com o campo isca, sem colônia */
+const revisoes=id=>eventos().filter(e=>e.isca===id),ocupada=i=>revisoes(i.id)[0]?.dados?.ocup==='ocupada';
 const ult=(id,...t)=>eventos(id).find(e=>t.includes(e.tipo));
 const casa=c=>{const t=ult(c.id,'transferencia');return t?{tipo:'caixa',modelo:t.dados.modelo}:(c.casa||{tipo:'caixa'})};
 /* Onde a colônia está agora. O cadastro guarda o lugar de chegada (o da isca, se veio de isca) e não muda mais;
@@ -322,7 +326,7 @@ function tarefas(h=hoje()){
   else if(c.cada){const b=al?.quando||c.inicio;add({...base,key:`ap_${c.id}_${b}`,tit:'Alimentar (programado)',de:mais(b,+c.cada),ate:mais(b,+c.cada),acao:'alimentacao',por:`A cada ${c.cada} dias, como você definiu.`})}
  }
  for(const e of Object.values(D.eventos))if(e.tipo==='lembrete'&&!e.dados.feito&&(!e.colonia||D.colonias[e.colonia]&&ativa(D.colonias[e.colonia])))add({key:`le_${e.id}`,col:e.colonia,tit:e.dados.texto,de:e.dados.para,ate:e.dados.para,acao:'feito',ev:e.id,por:'Lembrete seu.'});
- for(const i of Object.values(D.iscas))if(i.situacao==='instalada'){const b=i.atrativo||i.instalada;add({key:`at_${i.id}_${b}`,isca:i.id,tit:'Repor o atrativo da isca',de:mais(b,PADRAO.atr),ate:mais(b,PADRAO.atr),acao:'atrativo',por:'Uma vez por mês, até ocupar. Embrapa.'})}
+ for(const i of Object.values(D.iscas))if(i.situacao==='instalada'&&!ocupada(i)){const b=i.atrativo||i.instalada;add({key:`at_${i.id}_${b}`,isca:i.id,tit:'Repor o atrativo da isca',de:mais(b,PADRAO.atr),ate:mais(b,PADRAO.atr),acao:'atrativo',por:'Uma vez por mês, até ocupar. Embrapa.'})}
  const ano=+h.slice(0,4);
  if(ativas().length&&cfg().adaparAno!==ano&&h<=`${ano}-06-30`)add({key:`ad_${ano}`,tit:`Atualizar o cadastro na Adapar (${ano})`,de:`${ano}-05-01`,ate:`${ano}-06-30`,acao:'adapar',por:'De 1º de maio a 30 de junho. Sem isso, a GTA não é emitida.'});
  for(const t of T){const a=D.adiados[t.key]?.ate;if(a&&a>h){t.adiada=1;t.de=a;if(t.ate<a)t.ate=a}t.agora=t.de<=h;t.atraso=Math.max(0,dif(t.ate,h))}
@@ -341,10 +345,11 @@ function leitura(d){
 }
 
 /* ---------- resumo de um evento ---------- */
-const nomeCol=id=>D.colonias[id]?.nome||'colônia removida';
+const nomeCol=id=>(D.colonias[id]||D.iscas[id])?.nome||'colônia removida';
 function resumo(e){
  const d=e.dados||{},j=a=>a.filter(Boolean).join('; ');let r='';
  if(e.tipo==='inspecao')r=j([d.postura&&`postura: ${d.postura}`,d.rainha==='sim'&&'rainha vista',d.favos!=null&&`${d.favos} favos`,d.diam!=null&&`maior favo ${br(d.diam)} cm`,d.pop&&`população ${d.pop}`,d.mel&&`mel: ${d.mel}`,d.polen&&`pólen: ${d.polen}`,d.cerume&&`cerume ${d.cerume}`,d.sinais?.length&&d.sinais.join(' e '),d.inimigos?.length&&`inimigos: ${d.inimigos.join(', ')}`,d.entrada&&`entrada ${d.entrada}`]);
+ if(e.tipo==='revisaisca')r=j([d.ocup,d.estado&&`estado: ${d.estado}`,d.achou?.join(', ')]);
  if(e.tipo==='alimentacao')r=j([d.ml!=null?`${d.que}, ${d.ml} ml`:d.que,d.sobra&&(d.sobra==='sim'?'sobrou: ofereça menos':'consumiu tudo')]);
  const ent=(d.az||d.vira)&&`entrada ${txtEntrada(d,d.lat!=null?[d.lat,d.lon]:baseCo(D.colonias[e.colonia]&&lugar(D.colonias[e.colonia])))}`;
  if(e.tipo==='transferencia')r=j([`para ${d.modelo||'caixa'}`,d.para?`levada para ${d.para}`:'no mesmo lugar',ent]);
@@ -363,14 +368,14 @@ function resumo(e){
    Cada foto é {k: código do app, a: id do arquivo na conta do Claude}. A imagem fica fora do banco: nos arquivos da página, ou na gaveta "fotos" do aparelho.
    Enquanto não é salva, leva também b, a imagem já reduzida. */
 const TOQUE=matchMedia('(pointer:coarse)').matches,LADO=1600,URLF={};
-const COMFOTO=['inspecao','transferencia','reforco','mudanca','colheita','fim'];
+const COMFOTO=['inspecao','revisaisca','transferencia','reforco','mudanca','colheita','fim'];
 const imgF=(p,alt='')=>{const u=URLF[p.k]||(loja?.nuvem&&/^[\w-]+$/.test(p.a||'')?'/_blob/'+p.a:'');return `<img alt="${esc(alt)}" loading="lazy" decoding="async" ${u?`src="${esc(u)}"`:`data-ft="${esc(p.k)}"`}>`};
 const semFoto=i=>{i.classList.add('x');i.alt='Foto não encontrada'};
 function hidrata(){document.querySelectorAll('img[data-ft]').forEach(async i=>{const k=i.dataset.ft;i.removeAttribute('data-ft');try{if(!URLF[k]){const b=await loja.leFoto({k});if(!b)return semFoto(i);URLF[k]||=URL.createObjectURL(b)}i.src=URLF[k]}catch(e){semFoto(i)}})}
 addEventListener('error',e=>{if(e.target.tagName==='IMG'&&e.target.closest('.tira,.ret,.rolo'))semFoto(e.target)},true);
-function fotosDe(id){const c=D.colonias[id],L=eventos(id).reverse().flatMap(e=>(e.fotos||[]).map(p=>({p,q:e.quando,t:TIPO[e.tipo],tipo:e.tipo,id})));if(c?.foto&&!L.some(x=>x.p.k===c.foto.k))L.unshift({p:c.foto,t:'Foto de exibição',tipo:'exibicao',id});return L}
-const todasFotos=()=>{const v={};for(const id in D.colonias)for(const x of fotosDe(id))v[x.p.k]||=x;return Object.values(v)};
-const usada=k=>Object.values(D.colonias).some(c=>c.foto?.k===k)||Object.values(D.eventos).some(e=>e.fotos?.some(p=>p.k===k));
+function fotosDe(id){const c=D.colonias[id],i=D.iscas[id],L=(i?revisoes(id):eventos(id)).reverse().flatMap(e=>(e.fotos||[]).map(p=>({p,q:e.quando,t:TIPO[e.tipo],tipo:e.tipo,id})));if(i?.foto)L.unshift({p:i.foto,q:i.instalada,t:'Foto inicial',tipo:'inicial',id});if(c?.foto&&!L.some(x=>x.p.k===c.foto.k))L.unshift({p:c.foto,t:'Foto de exibição',tipo:'exibicao',id});return L}
+const todasFotos=()=>{const v={};for(const id of[...Object.keys(D.colonias),...Object.keys(D.iscas)])for(const x of fotosDe(id))v[x.p.k]||=x;return Object.values(v)};
+const usada=k=>[...Object.values(D.colonias),...Object.values(D.iscas)].some(c=>c.foto?.k===k)||Object.values(D.eventos).some(e=>e.fotos?.some(p=>p.k===k));
 const limpaFotos=L=>{for(const p of L||[])if(p&&!usada(p.k)){Promise.resolve(loja.delFoto(p)).catch(()=>{});if(URLF[p.k]){URL.revokeObjectURL(URLF[p.k]);delete URLF[p.k]}}};
 async function reduz(arq){
  let im,u;
@@ -406,7 +411,7 @@ function verFotos(id,k){
  $('#ver').innerHTML=`<div class="rolo">${L.map(x=>`<figure>${imgF(x.p,`${x.t} de ${nomeCol(id)}`)}</figure>`).join('')}</div><div class="leg"><p id="vleg" role="status"></p><div class="row"><button type="button" data-a="vfAnt">Anterior</button><button type="button" data-a="vfProx">Próxima</button><button type="button" data-a="vfUsar">Usar como exibição</button><button type="button" data-a="vfFechar">Fechar</button></div></div>`;
  $('#ver').showModal();hidrata();const r=$('.rolo');r.scrollLeft=V.i*r.clientWidth;r.onscroll=()=>{const i=Math.round(r.scrollLeft/r.clientWidth);if(i!==V.i&&V.L[i]){V.i=i;legV()}};legV();
 }
-function legV(){const x=V.L[V.i],n=V.L.length;$('#vleg').textContent=`${nomeCol(V.id)}. ${x.t}${x.q?`, ${curto(x.q)}`:''}${n>1?` (${V.i+1} de ${n})`:''}`;for(const[a,f]of[['vfAnt',V.i===0],['vfProx',V.i===n-1]]){const b=$(`[data-a=${a}]`);b.hidden=n<2;b.disabled=f}$('[data-a=vfUsar]').hidden=D.colonias[V.id].foto?.k===x.p.k}
+function legV(){const x=V.L[V.i],n=V.L.length;$('#vleg').textContent=`${nomeCol(V.id)}. ${x.t}${x.q?`, ${curto(x.q)}`:''}${n>1?` (${V.i+1} de ${n})`:''}`;for(const[a,f]of[['vfAnt',V.i===0],['vfProx',V.i===n-1]]){const b=$(`[data-a=${a}]`);b.hidden=n<2;b.disabled=f}$('[data-a=vfUsar]').hidden=!D.colonias[V.id]||D.colonias[V.id].foto?.k===x.p.k}
 const andaV=d=>{const i=V.i+d;if(!V.L[i])return;V.i=i;const r=$('.rolo');r.scrollTo({left:i*r.clientWidth});legV()};
 addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d&&$('#ver').open){e.preventDefault();andaV(d)}});
 
@@ -444,7 +449,7 @@ function desenho(c){
 const quandoTxt=t=>t.adiada?`adiada para ${curto(t.de)}`:t.atraso>0?`<span class="at">atrasada ${t.atraso} ${t.atraso>1?'dias':'dia'}</span>`:t.agora?(t.ate===hoje()?'para hoje':`até ${curto(t.ate)}`):`a partir de ${curto(t.de)}`;
 const BOT={inspecao:'Inspecionar',alimentacao:'Registrar',transferencia:'Já transferi',sobra:'Conferir',feito:'Feito',atrativo:'Repus hoje',adapar:'Já atualizei'};
 const liT=(t,q)=>`<li><div class="row" style="justify-content:space-between;align-items:start;flex-wrap:nowrap"><div><h3>${esc(t.tit)}</h3><p>${t.col?esc(nomeCol(t.col))+': ':t.isca?esc(D.iscas[t.isca].nome)+': ':''}${quandoTxt(t)}</p></div></div><p class="s">${esc(t.por)}</p>${q?`<div class="row" style="margin-top:8px"><button class="p" data-a="tarefa" data-k="${t.key}">${BOT[t.acao]}</button><button class="t" data-a="adiar" data-k="${t.key}">Adiar</button></div>`:''}</li>`;
-const liE=(e,nome)=>`<li><button class="ev" data-a="evento" data-id="${e.id}"><span class="s">${curto(e.quando)}</span><span><b>${TIPO[e.tipo]}</b>${nome&&e.colonia?`, ${esc(nomeCol(e.colonia))}`:''}<br><span class="s">${esc(resumo(e))||'sem detalhes'}</span></span></button>${e.fotos?.length?`<div class="tira">${e.fotos.map(p=>`<button data-a="verFoto" data-c="${esc(e.colonia)}" data-k="${esc(p.k)}">${imgF(p,`Abrir foto de ${curto(e.quando)}`)}</button>`).join('')}</div>`:''}</li>`;
+const liE=(e,nome)=>`<li><button class="ev" data-a="evento" data-id="${e.id}"><span class="s">${curto(e.quando)}</span><span><b>${TIPO[e.tipo]}</b>${nome&&(e.colonia||e.isca)?`, ${esc(nomeCol(e.colonia||e.isca))}`:''}<br><span class="s">${esc(resumo(e))||'sem detalhes'}</span></span></button>${e.fotos?.length?`<div class="tira">${e.fotos.map(p=>`<button data-a="verFoto" data-c="${esc(e.colonia||e.isca)}" data-k="${esc(p.k)}">${imgF(p,`Abrir foto de ${curto(e.quando)}`)}</button>`).join('')}</div>`:''}</li>`;
 
 function vHoje(){
  const T=tarefas(),A=T.filter(t=>t.agora&&!t.adiada),F=T.filter(t=>(!t.agora||t.adiada)&&dif(hoje(),t.de)<=45),cs=ativas(),ev=eventos().slice(0,6);
@@ -454,9 +459,14 @@ function vHoje(){
  <div class="row" style="margin-top:16px"><button class="p" data-a="registrar">Registrar manejo</button><button data-a="novo" data-t="lembrete">Criar lembrete</button></div></section>
  <section>${F.length?`<h2>Próximas</h2><ul class="lista">${F.slice(0,6).map(t=>liT(t)).join('')}</ul>`:''}${ev.length?`<h2 style="margin-top:${F.length?32:0}px">Últimos registros</h2><ul class="lista e">${ev.map(e=>liE(e,1)).join('')}</ul>`:''}</section></div>`;
 }
+/* foto inicial e revisões de uma isca; as revisões antigas ficam recolhidas */
+function histIsca(i){
+ const R=revisoes(i.id),li=e=>liE(e);
+ return (i.foto?`<div class="ini"><div class="tira"><button data-a="verFoto" data-c="${esc(i.id)}" data-k="${esc(i.foto.k)}">${imgF(i.foto,`Abrir foto inicial de ${i.nome}`)}</button></div><p class="s">Foto inicial</p></div>`:'')+(R.length?`<ul class="lista e">${li(R[0])}</ul>${R.length>1?`<details><summary>${R.length===2?'Revisão anterior':`${R.length-1} revisões anteriores`}</summary><ul class="lista e">${R.slice(1).map(li).join('')}</ul></details>`:''}`:'');
+}
 function eraIsca(c,L,t1,i){
  const ini=i?.instalada||c.instalada,F=[['Isca',[i?.nome,c.casa.modelo].filter(Boolean).join(', ')||'sem modelo anotado'],ini&&['Instalada',curto(ini)],['Captura',desde(c)],ini&&!c.aprox&&['Tempo até ocupar',dias(dif(ini,c.inicio))],i?.atrativo&&['Último atrativo',curto(i.atrativo)],['Lugar da isca',c.local||'não informado'],['Coordenadas',txtCoord(c)||'sem ponto'],['Entrada da isca',txtEntrada(c)||'não informada'],i?.autor&&['Autorização',i.autor],t1&&['Passou para a caixa',`${curto(t1.quando)}, ${c.aprox?'cerca de ':''}${dias(dif(c.inicio,t1.quando))} depois`],t1&&tem(c)&&tem(L)&&txtCoord(c)!==txtCoord(L)&&['Da isca até a caixa',`${dist(metros([c.lat,c.lon],[L.lat,L.lon]))}, ${rumo([c.lat,c.lon],[L.lat,L.lon])}`]].filter(Boolean);
- return `<h2 style="margin-top:28px">${t1?'Quando era isca':'A isca'}</h2><dl class="fatos">${F.map(([a,b])=>`<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>${t1?`<button class="t" style="padding-left:0" data-a="editEra" data-id="${c.id}">Corrigir dados da isca</button>`:''}`;
+ return `<h2 style="margin-top:28px">${t1?'Quando era isca':'A isca'}</h2><dl class="fatos">${F.map(([a,b])=>`<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>${t1?`<button class="t" style="padding-left:0" data-a="editEra" data-id="${c.id}">Corrigir dados da isca</button>`:''}${i?histIsca(i):''}`;
 }
 function vCol(c){
  const L=lugar(c),t1=saiuIsca(c),is=D.iscas[c.isca],ev=eventos(c.id),k=casa(c),A=tarefas().filter(t=>t.col===c.id),[i1,i2]=eventos(c.id,'inspecao'),on=ativa(c);
@@ -506,13 +516,15 @@ function mapa(){
 }
 const obs=new ResizeObserver(()=>{if($('#mapa svg.cr'))croqui($('#mapa'),pontos())});
 function vIscas(){
- const T=Object.values(D.iscas).sort((a,b)=>b.instalada.localeCompare(a.instalada)),on=T.filter(i=>i.situacao==='instalada'),off=T.filter(i=>i.situacao!=='instalada'),cap=T.filter(i=>i.situacao==='capturou').length,E=naIsca(),fazer=tarefas();
+ const T=Object.values(D.iscas).sort((a,b)=>b.instalada.localeCompare(a.instalada)),on=T.filter(i=>i.situacao==='instalada'),off=T.filter(i=>i.situacao!=='instalada'),cap=T.filter(i=>i.situacao==='capturou').length,E=naIsca(),fazer=tarefas(),cheias=on.filter(ocupada),vazias=on.filter(i=>!ocupada(i));
  const marcar=(o,t)=>tem(o)?irAte(o):`<button data-a="marcar" data-t="${t}" data-id="${o.id}">Marcar no mapa</button>`;
- return `<div class="campo"><div class="w" style="padding-bottom:22px"><h1>Iscas</h1><p>${T.length||E.length?`${on.length} ${on.length===1?'vazia':'vazias'}, ${E.length} com enxame${T.length?`; ${cap} ${cap===1?'captura':'capturas'} em ${T.length} ${T.length===1?'instalada':'instaladas'}`:''}`:'Nenhuma isca cadastrada.'}</p><div id="mapa" class="mapa"></div></div></div>
+ const cartao=i=>`<li id="p-${i.id}"><h3>${esc(i.nome)}</h3><p>${esc(i.local||'local não informado')}</p><p class="s">Instalada em ${curto(i.instalada)}, ${ha(i.instalada)}. Atrativo em ${curto(i.atrativo||i.instalada)}.${i.terceiros==='sim'?` Autorizada por ${esc(i.autor||'(em branco)')}.`:''} ${txtEntrada(i)?`Entrada: ${txtEntrada(i)}. `:''}${longe(i)}</p><div class="row" style="margin-top:8px"><button class="p" data-a="ocupou" data-id="${i.id}">${ocupada(i)?'Cadastrar a colônia':'Ocupou'}</button><button data-a="revIsca" data-id="${i.id}">Revisar</button>${marcar(i,'iscas')}<button data-a="etiqueta" data-id="${i.id}">Etiqueta</button><button data-a="atrativo" data-id="${i.id}">Repus atrativo</button><button class="t" data-a="editIsca" data-id="${i.id}">Editar</button><button class="t" data-a="retirar" data-id="${i.id}">Retirar</button></div>${histIsca(i)}</li>`;
+ return `<div class="campo"><div class="w" style="padding-bottom:22px"><h1>Iscas</h1><p>${T.length||E.length?`${vazias.length} ${vazias.length===1?'vazia':'vazias'}, ${cheias.length?`${cheias.length} por cadastrar, `:''}${E.length} com enxame${T.length?`; ${cap} ${cap===1?'captura':'capturas'} em ${T.length} ${T.length===1?'instalada':'instaladas'}`:''}`:'Nenhuma isca cadastrada.'}</p><div id="mapa" class="mapa"></div></div></div>
  <div class="w duas"><section><div class="row"><button class="p" data-a="novaIsca">Instalar isca</button>${GPS?`<button data-a="ondeEstou">Onde estou</button>`:''}</div>
  ${E.length?`<h2 style="margin-top:24px">Com enxame</h2><ul class="lista">${E.map(c=>{const t=fazer.find(x=>x.key===`tr_${c.id}`),L={...lugar(c),id:c.id};return`<li id="p-${c.id}"><h3>${esc(c.nome)}</h3><p>${c.nome===ESP[c.esp]?.n?'':esc((ESP[c.esp]||ESP.outra).n)+' '}<i>${esc(cient(c))}</i></p><p>${esc(L.local||casa(c).modelo||'isca')}. ${t?'Passagem para a caixa: '+quandoTxt(t)+'.':''}</p><p class="s">Captura: ${desde(c)}. ${txtEntrada(L)?`Entrada: ${txtEntrada(L)}. `:''}${longe(L)}</p><div class="row" style="margin-top:8px"><button class="p" data-a="novo" data-t="transferencia" data-c="${c.id}">Passar para a caixa</button><button data-a="abrir" data-id="${c.id}">Abrir</button>${marcar(L,'colonias')}${tem(L)?`<button class="t" data-a="marcar" data-t="colonias" data-id="${c.id}">Corrigir ponto</button>`:''}</div></li>`}).join('')}</ul>`:''}
- ${on.length?`<h2 style="margin-top:28px">Vazias</h2><ul class="lista">${on.map(i=>`<li id="p-${i.id}"><h3>${esc(i.nome)}</h3><p>${esc(i.local||'local não informado')}</p><p class="s">Instalada em ${curto(i.instalada)}, ${ha(i.instalada)}. Atrativo em ${curto(i.atrativo||i.instalada)}.${i.terceiros==='sim'?` Autorizada por ${esc(i.autor||'(em branco)')}.`:''} ${txtEntrada(i)?`Entrada: ${txtEntrada(i)}. `:''}${longe(i)}</p><div class="row" style="margin-top:8px"><button class="p" data-a="ocupou" data-id="${i.id}">Ocupou</button>${marcar(i,'iscas')}<button data-a="etiqueta" data-id="${i.id}">Etiqueta</button><button data-a="atrativo" data-id="${i.id}">Repus atrativo</button><button class="t" data-a="editIsca" data-id="${i.id}">Editar</button><button class="t" data-a="retirar" data-id="${i.id}">Retirar</button></div></li>`).join('')}</ul>`:''}</section>
- <section><h2>Antes de instalar</h2><ul class="lista"><li><h3>Época</h3><p>De agosto a março no Sul. Para jataí no Paraná, de setembro a dezembro.</p><p class="s">Embrapa; Embrapa Florestas.</p></li><li><h3>Etiqueta que não apaga</h3><p>Nome do responsável, telefone e data de instalação.</p><p class="s">Portaria IAP 006/2019, art. 14.</p></li><li><h3>Terreno dos outros</h3><p>Fora da sua propriedade, só com autorização do responsável pelo local.</p><p class="s">Portaria IAP 006/2019, art. 14.</p></li></ul>${off.length?`<h2 style="margin-top:32px">Encerradas</h2><ul class="lista">${off.map(i=>`<li><b>${esc(i.nome)}</b>: ${i.situacao==='capturou'?`capturou em ${curto(i.fim)}, ${dias(dif(i.instalada,i.fim))} depois de instalada`:'retirada em '+curto(i.fim)}<p class="s">${esc(i.local||'')}</p>${D.colonias[i.colonia]?`<button class="t" style="padding-left:0" data-a="abrir" data-id="${i.colonia}">Abrir ${esc(nomeCol(i.colonia))}</button>`:''}</li>`).join('')}</ul>`:''}</section></div>`;
+ ${cheias.length?`<h2 style="margin-top:28px">Ocupadas, falta cadastrar</h2><ul class="lista">${cheias.map(cartao).join('')}</ul>`:''}
+ ${vazias.length?`<h2 style="margin-top:28px">Vazias</h2><ul class="lista">${vazias.map(cartao).join('')}</ul>`:''}</section>
+ <section><h2>Antes de instalar</h2><ul class="lista"><li><h3>Época</h3><p>De agosto a março no Sul. Para jataí no Paraná, de setembro a dezembro.</p><p class="s">Embrapa; Embrapa Florestas.</p></li><li><h3>Etiqueta que não apaga</h3><p>Nome do responsável, telefone e data de instalação.</p><p class="s">Portaria IAP 006/2019, art. 14.</p></li><li><h3>Terreno dos outros</h3><p>Fora da sua propriedade, só com autorização do responsável pelo local.</p><p class="s">Portaria IAP 006/2019, art. 14.</p></li></ul>${off.length?`<h2 style="margin-top:32px">Encerradas</h2><ul class="lista">${off.map(i=>`<li><b>${esc(i.nome)}</b>: ${i.situacao==='capturou'?`capturou em ${curto(i.fim)}, ${dias(dif(i.instalada,i.fim))} depois de instalada`:'retirada em '+curto(i.fim)}<p class="s">${esc(i.local||'')}</p>${D.colonias[i.colonia]?`<button class="t" style="padding-left:0" data-a="abrir" data-id="${i.colonia}">Abrir ${esc(nomeCol(i.colonia))}</button>`:''}${histIsca(i)}</li>`).join('')}</ul>`:''}</section></div>`;
 }
 function vContar(){
  const K=S.cont,cs=ativas();
@@ -548,6 +560,7 @@ const sn=['sim','não'],nivel=['vazio','pouco','médio','cheio'];
 const cor={f:'cor',r:'Cor da caixa',t:'seg',o:Object.keys(CORES)};
 const FORM={
  inspecao:()=>[{t:'dica',x:'Evite abrir abaixo de 25 °C, com chuva ou vento forte. A vista de cima basta. Senar 328.'},{f:'postura',r:'Células novas ou em construção',t:'seg',o:['sim','não','não vi']},{f:'rainha',r:'Rainha vista',t:'seg',o:['sim','não vi']},{f:'pop',r:'População',t:'seg',o:['baixa','média','alta']},{f:'mel',r:'Potes de mel',t:'seg',o:nivel},{f:'polen',r:'Potes de pólen',t:'seg',o:nivel},{f:'favos',r:'Favos de cria visíveis',t:'num'},{f:'diam',r:'Diâmetro do maior favo (cm)',t:'num'},{f:'cerume',r:'Invólucro e cerume',t:'seg',o:['maleável','ressecado','mofado']},{f:'sinais',r:'Em excesso',t:'multi',o:['umidade','lixo']},{f:'inimigos',r:'Inimigos',t:'multi',o:['forídeo','formiga','ácaro','abelha-limão','outro']},{f:'entrada',r:'Entrada',t:'seg',o:['com guardas','sem guardas']},{f:'temp',r:'Temperatura (°C)',t:'num'}],
+ revisaisca:()=>[{f:'ocup',r:'A isca está',t:'seg',o:['vazia','abelhas rondando','ocupada'],ob:1},{f:'estado',r:'Estado da isca',t:'seg',o:['boa','precisa de reparo','precisa trocar']},{f:'achou',r:'O que encontrou',t:'multi',o:['água dentro','rachada','caída ou solta','formigas','aranha','outro bicho']}],
  alimentacao:v=>{const m=[...new Set((v.cols||[]).map(i=>prazo(D.colonias[i]?.esp).ml).filter(Boolean))];return[{f:'que',r:'O que ofereceu',t:'seg',o:['xarope','pólen','outro']},{f:'ml',r:'Volume por colônia (ml)',t:'num'},{t:'dica',x:(m.length?`Referência: ${m.join(' ou ')} ml para colônia forte; menos se estiver fraca. `:'')+'Se o objetivo for colher mel, não alimente na florada. Senar 328.'}]},
  transferencia:v=>{const c=D.colonias[v.cols?.[0]],L=c&&lugar(c,S.folha?.edit);return[{f:'modelo',r:'Modelo da caixa',t:'txt',ph:'INPA, 12 x 12 cm'},{f:'lugar',r:'A caixa ficou',t:'seg',o:['no mesmo lugar','em outro lugar']},...(v.lugar==='em outro lugar'?[{f:'para',r:'Novo lugar',t:'txt',ob:1},{f:'coord',r:'Coordenadas da caixa',t:'gps'},{t:'muda'},{f:'gta',r:'Número da GTA',t:'txt',ph:'vazio se ficou na propriedade'}]:[]),{f:'az',r:'Entrada da caixa voltada para',t:'az',antes:L&&txtEntrada(L)},{t:'dica',x:`${v.lugar==='em outro lugar'?'':'Deixe a caixa no mesmo ponto, com a entrada na mesma posição. '}Vede as frestas com fita crepe e alimente 24 horas depois. Manual Tecnológico.${c&&foiIsca(c)&&!saiuIsca(c)?' Os dados da isca continuam guardados na ficha.':''}`}]},
  divisao:v=>{const c=D.colonias[v.cols?.[0]],i=ult(c?.id,'inspecao'),n=eventos(c?.id,'divisao').filter(e=>dif(e.quando,hoje())<365).length,o=[['','nenhuma'],...ativas().map(x=>[x.id,x.nome])];return[(!i||i.dados.pop!=='alta')&&{t:'dica',r:1,x:'A última inspeção não registra população alta. A Embrapa recomenda dividir só colônias fortes.'},n>=3&&{t:'dica',r:1,x:`Já são ${n} divisões em 12 meses. A Embrapa indica de uma a três por ano.`},c&&!ESP[c.esp]?.mel&&{t:'dica',x:'Nesta espécie, a cria doada precisa ter célula real (realeira).'},{f:'filha',r:'Nome da colônia-filha',t:'txt',ob:1},{f:'modelo',r:'Modelo da caixa',t:'txt',ph:'INPA'},cor,{f:'campeiras',r:'Quem doou campeiras',t:'sel',o},{f:'rainha',r:'Rainha doada por',t:'sel',o:[['','ninguém: vai criar a própria'],...o.slice(1)]}].filter(Boolean)},
@@ -574,10 +587,10 @@ function campo(f,v){
 }
 /* cada folha: título, campos(v), salvar(v) */
 const FOLHA={
- evento:F=>({tit:(F.edit?'Editar: ':'')+TIPO[F.tipo],campos:v=>[...(F.tipo==='lembrete'?[{f:'cols',r:'Colônia (opcional)',t:'multi',o:ativas().map(c=>[c.id,c.nome])}]:F.edit?[]:[{f:'cols',r:VARIAS.includes(F.tipo)?'Colônias':'Colônia',t:'multi',o:ativas().map(c=>[c.id,c.nome])}]),...FORM[F.tipo](v),COMFOTO.includes(F.tipo)&&{f:'fotos',r:'Fotos',t:'foto'},F.tipo!=='lembrete'&&{f:'quando',r:'Data',t:'data'},F.tipo!=='lembrete'&&{f:'nota',r:'Anotação',t:'area'}].filter(Boolean),salvar:salvaEvento}),
+ evento:F=>({tit:(F.edit?'Editar: ':'')+TIPO[F.tipo]+(F.isca&&D.iscas[F.isca]?`: ${D.iscas[F.isca].nome}`:''),campos:v=>[...(F.tipo==='lembrete'?[{f:'cols',r:'Colônia (opcional)',t:'multi',o:ativas().map(c=>[c.id,c.nome])}]:F.edit||F.isca?[]:[{f:'cols',r:VARIAS.includes(F.tipo)?'Colônias':'Colônia',t:'multi',o:ativas().map(c=>[c.id,c.nome])}]),...FORM[F.tipo](v),COMFOTO.includes(F.tipo)&&{f:'fotos',r:'Fotos',t:'foto'},F.tipo!=='lembrete'&&{f:'quando',r:'Data',t:'data'},F.tipo!=='lembrete'&&{f:'nota',r:'Anotação',t:'area'}].filter(Boolean),salvar:salvaEvento}),
  colonia:F=>({tit:F.edit?'Editar colônia':'Nova colônia',campos:()=>[{f:'nome',r:'Nome ou número',t:'txt',ob:1},{f:'esp',r:'Espécie',t:'sel',o:ESPECIES,ob:1},{f:'foto',r:'Foto de exibição',t:'foto',um:1},...(F.edit&&ult(F.edit,'transferencia')?[{f:'modelo',r:'Modelo da caixa',t:'txt',ph:'INPA'}]:[{f:'moradia',r:'Está em',t:'seg',o:['caixa','isca']},{f:'modelo',r:'Modelo da caixa ou da isca',t:'txt',ph:'INPA; PET 2 L'}]),cor,{f:'origem',r:'Origem',t:'seg',o:['isca','compra','divisão','resgate','doação']},{f:'inicio',r:'Captura ou chegada',t:'data',ob:1},{f:'aprox',r:'Essa data é',t:'seg',o:['exata','aproximada']},{f:'gta',r:'Número da GTA de entrada',t:'txt'},{f:'local',r:'Lugar no meliponário',t:'txt'},{f:'coord',r:'Coordenadas',t:'gps'},{f:'az',r:'Entrada voltada para',t:'az'},{f:'cada',r:'Alimentar a cada quantos dias (vazio: não programar)',t:'num'},{f:'quar',r:'Quarentena por anormalidade',t:'seg',o:sn},{f:'nota',r:'Anotação',t:'area'}],salvar:salvaCol}),
- isca:F=>({tit:F.edit?'Editar isca':'Instalar isca',campos:()=>[{f:'nome',r:'Nome ou número',t:'txt',ob:1},{f:'coord',r:'Coordenadas',t:'gps'},{f:'local',r:'Referência do lugar',t:'txt',ph:'árvore, altura, lado do muro'},{f:'az',r:'Entrada voltada para',t:'az'},{f:'tipo',r:'Modelo',t:'txt',ph:'PET 2 L'},{f:'instalada',r:'Data de instalação',t:'data',ob:1},{f:'terceiros',r:'Fica em área de outra pessoa ou pública',t:'seg',o:sn},{f:'autor',r:'Quem autorizou e quando',t:'txt'}],salvar:salvaIsca}),
- ocupou:F=>({tit:'Isca ocupada',campos:()=>[{t:'dica',x:'A isca vira uma colônia, e o prazo para transferir começa a contar.'},{f:'nome',r:'Nome da colônia',t:'txt',ob:1},{f:'esp',r:'Espécie',t:'sel',o:ESPECIES,ob:1},{f:'inicio',r:'Data em que ocupou',t:'data',ob:1},...(tem(D.iscas[F.id])?[]:[{f:'coord',r:'Coordenadas da isca',t:'gps'}])],salvar:salvaOcup}),
+ isca:F=>({tit:F.edit?'Editar isca':'Instalar isca',campos:()=>[{f:'nome',r:'Nome ou número',t:'txt',ob:1},{f:'coord',r:'Coordenadas',t:'gps'},{f:'local',r:'Referência do lugar',t:'txt',ph:'árvore, altura, lado do muro'},{f:'az',r:'Entrada voltada para',t:'az'},{f:'tipo',r:'Modelo',t:'txt',ph:'PET 2 L'},{f:'instalada',r:'Data de instalação',t:'data',ob:1},{f:'foto',r:'Foto inicial',t:'foto',um:1},{f:'terceiros',r:'Fica em área de outra pessoa ou pública',t:'seg',o:sn},{f:'autor',r:'Quem autorizou e quando',t:'txt'}],salvar:salvaIsca}),
+ ocupou:F=>({tit:'Isca ocupada',campos:()=>[...(F.rev?[{t:'dica',x:'Revisão salva. Se quiser cadastrar a colônia depois, toque em Fechar.'}]:[]),{t:'dica',x:'A isca vira uma colônia, e o prazo para transferir começa a contar.'},{f:'nome',r:'Nome da colônia',t:'txt',ob:1},{f:'esp',r:'Espécie',t:'sel',o:ESPECIES,ob:1},{f:'inicio',r:'Data em que ocupou',t:'data',ob:1},...(tem(D.iscas[F.id])?[]:[{f:'coord',r:'Coordenadas da isca',t:'gps'}])],salvar:salvaOcup}),
  config:()=>({tit:'Seus dados',campos:()=>[{f:'meliponario',r:'Nome do meliponário',t:'txt'},{f:'resp',r:'Responsável',t:'txt'},{f:'fone',r:'Telefone',t:'txt'},{f:'coord',r:'Coordenadas do meliponário',t:'gps'}],salvar:async v=>{const p=ponto(v);if(typeof p==='string')return falha(p);const{prec,...o}=v;await grava('config','geral',{...cfg(),...o,coord:txtCoord(p)});S.vista=null;ok('Salvo.')}}),
  ponto:F=>({tit:'Lugar: '+D[F.col][F.id].nome,campos:()=>[{f:'coord',r:'Coordenadas',t:'gps'},{f:'local',r:'Referência do lugar',t:'txt',ph:'árvore, altura, lado do muro'},{f:'az',r:'Entrada voltada para',t:'az'}],salvar:async v=>{const p=ponto(v);if(typeof p==='string')return falha(p);const z=leAz(v,baseCo(p));if(typeof z==='string')return falha(z);const n={local:v.local||'',...p,...z};if(F.col==='colonias')await gravaLugar(F.id,n);else await grava('iscas',F.id,{...D.iscas[F.id],...n,mod:new Date().toISOString()});S.vista=null;ok('Lugar salvo.')}}),
  era:F=>({tit:'Quando era isca',campos:()=>[{t:'dica',x:'Corrige só o que ficou guardado da isca. O lugar atual da caixa não muda.'},{f:'modelo',r:'Modelo da isca',t:'txt',ph:'PET 2 L'},{f:'instalada',r:'Data de instalação',t:'data'},{f:'local',r:'Lugar da isca',t:'txt'},{f:'coord',r:'Coordenadas da isca',t:'gps'},{f:'az',r:'Entrada da isca voltada para',t:'az'}],salvar:async v=>{const c=D.colonias[F.id],i=D.iscas[c.isca],p=ponto(v);if(typeof p==='string')return falha(p);const z=leAz(v,baseCo(p));if(typeof z==='string')return falha(z);if(v.instalada&&v.instalada>c.inicio&&!c.aprox)return falha('A instalação precisa ser antes da captura.');const mod=new Date().toISOString(),n={local:v.local||'',...p,...z};await grava('colonias',c.id,{...c,casa:{...c.casa,modelo:v.modelo||''},instalada:v.instalada||'',...n,mod});if(i)await grava('iscas',i.id,{...i,tipo:v.modelo||'',instalada:v.instalada||i.instalada,...n,mod});S.vista=null;ok('Dados da isca salvos.')}}),
@@ -595,8 +608,10 @@ const falha=m=>{const e=$('#ferro');e.textContent=m;e.hidden=false;e.scrollIntoV
 const NUM=['favos','diam','temp','ml','qtd'];
 async function salvaEvento(v){
  const F=S.folha,cols=v.cols||[],q=v.quando||hoje();
- if(!F.edit&&!cols.length&&F.tipo!=='lembrete')return falha('Escolha a colônia.');
+ const is=D.iscas[F.isca];
+ if(!F.edit&&!cols.length&&!is&&F.tipo!=='lembrete')return falha('Escolha a colônia.');
  if(q>hoje()&&F.tipo!=='lembrete')return falha('A data está no futuro. Use um lembrete para programar.');
+ if(is&&q<is.instalada)return falha('A revisão não pode ser antes da instalação.');
  const d={};for(const f of FORM[F.tipo](v))if(f.f){let x=v[f.f];if(NUM.includes(f.f)){if(x!==undefined&&x!==''&&num(x)===undefined)return falha(`${f.r}: use só número.`);x=num(x)}if(x!==undefined&&x!==''&&!(Array.isArray(x)&&!x.length))d[f.f]=x}
  const cs=FORM[F.tipo](v),eu=D.colonias[F.edit?D.eventos[F.edit].colonia:cols[0]];delete d.lugar;delete d.coord;delete d.az;
  if(cs.some(f=>f.t==='gps')){const p=ponto(v);if(typeof p==='string')return falha(p);if(p.lat!=null)Object.assign(d,p)}
@@ -615,10 +630,11 @@ async function salvaEvento(v){
   return ok('Divisão registrada. As próximas tarefas já estão na lista.');
  }
  if(F.tipo==='reforco'&&d.de)await novoEv('doacao',d.de,q,{oque:d.oque,para:cols[0]});
- for(const c of cols.length?cols:[''])await novoEv(F.tipo,c,q,d,v.nota,fotos);
+ for(const c of cols.length?cols:[''])await novoEv(F.tipo,c,q,d,v.nota,fotos,is?{isca:is.id}:{});
+ if(is&&d.ocup==='ocupada'&&ocupada(is)){render();return abreFolha({t:'ocupou',id:is.id,rev:1,v:{inicio:q}})}
  ok(cols.length>1?`Registrado em ${cols.length} colônias.`:'Registrado.');
 }
-async function novoEv(tipo,colonia,quando,dados,nota,fotos=[]){const id=novoId(),a=new Date().toISOString();await grava('eventos',id,{id,tipo,colonia,quando,dados,nota:nota||'',...(fotos.length?{fotos}:{}),criado:a,mod:a});return id}
+async function novoEv(tipo,colonia,quando,dados,nota,fotos=[],extra={}){const id=novoId(),a=new Date().toISOString();await grava('eventos',id,{id,tipo,colonia,...extra,quando,dados,nota:nota||'',...(fotos.length?{fotos}:{}),criado:a,mod:a});return id}
 async function salvaCol(v){
  const F=S.folha,a=F.edit?D.colonias[F.edit]:{},id=F.edit||novoId();
  if(v.inicio>hoje())return falha('A data de chegada está no futuro.');
@@ -631,9 +647,9 @@ async function salvaCol(v){
 async function salvaIsca(v){
  const F=S.folha,a=F.edit?D.iscas[F.edit]:{situacao:'instalada'},id=F.edit||novoId();
  if(v.terceiros==='sim'&&!v.autor)return falha('Informe quem autorizou. A portaria exige autorização do responsável pelo local.');
- const p=ponto(v);if(typeof p==='string')return falha(p);const z=leAz(v,baseCo(p));if(typeof z==='string')return falha(z);S.vista=null;
- await grava('iscas',id,{...a,id,nome:v.nome,local:v.local||'',...p,...z,tipo:v.tipo||'',instalada:v.instalada,terceiros:v.terceiros||'',autor:v.autor||'',mod:new Date().toISOString()});
- ok('Isca salva.');if(!F.edit)etiqueta(id);
+ const p=ponto(v);if(typeof p==='string')return falha(p);const z=leAz(v,baseCo(p));if(typeof z==='string')return falha(z);S.vista=null;const[foto]=await guardaFotos(v.foto);
+ await grava('iscas',id,{...a,id,foto:foto||null,nome:v.nome,local:v.local||'',...p,...z,tipo:v.tipo||'',instalada:v.instalada,terceiros:v.terceiros||'',autor:v.autor||'',mod:new Date().toISOString()});
+ limpaFotos([a.foto]);ok('Isca salva.');if(!F.edit)etiqueta(id);
 }
 async function salvaOcup(v){
  let i=D.iscas[S.folha.id];const id=novoId(),a=new Date().toISOString();
@@ -672,10 +688,10 @@ const azCsv=(o,co=baseCo(o))=>{const i=o.az&&azInfo(o.az,co);return[o.az?dir8(i.
 const csvL=(cab,L)=>[cab,...L].map(r=>r.map(x=>{x=x==null?'':Array.isArray(x)?x.join('|'):String(x);return /[",\n]/.test(x)?`"${x.replace(/"/g,'""')}"`:x}).join(',')).join('\n')+'\n';
 function csvEventos(){
  const E=eventos().reverse(),fixo=['modo','seg','n','toques','az','vira'],ks=[...new Set(E.flatMap(e=>Object.keys(e.dados||{})))].filter(k=>!fixo.includes(k)).sort();
- return csvL(['id','data','tipo','colonia_id','colonia','especie',...ks,'modo','segundos','n_polen','n_sem_carga','n_resina_barro','n_saida','n_saida_detrito','entrada_voltada','azimute_magnetico','azimute_geografico','n_fotos','nota'],E.map(e=>{const c=D.colonias[e.colonia]||{},d=e.dados||{},n=d.n||[],r=d.modo==='retorno',s=d.modo==='saida';return[e.id,e.quando,e.tipo,e.colonia,c.nome,c.esp,...ks.map(k=>d[k]),d.modo,d.seg,r?n[0]:'',r?n[1]:'',r?n[2]:'',s?n[0]:'',s?n[1]:'',...azCsv(d,d.lat!=null?[d.lat,d.lon]:e.colonia&&D.colonias[e.colonia]?baseCo(lugar(c)):null),e.fotos?.length||0,e.nota]}));
+ return csvL(['id','data','tipo','colonia_id','colonia','especie','isca_id','isca',...ks,'modo','segundos','n_polen','n_sem_carga','n_resina_barro','n_saida','n_saida_detrito','entrada_voltada','azimute_magnetico','azimute_geografico','n_fotos','nota'],E.map(e=>{const c=D.colonias[e.colonia]||{},d=e.dados||{},n=d.n||[],r=d.modo==='retorno',s=d.modo==='saida';return[e.id,e.quando,e.tipo,e.colonia,c.nome,c.esp,e.isca,D.iscas[e.isca]?.nome,...ks.map(k=>d[k]),d.modo,d.seg,r?n[0]:'',r?n[1]:'',r?n[2]:'',s?n[0]:'',s?n[1]:'',...azCsv(d,d.lat!=null?[d.lat,d.lon]:e.colonia&&D.colonias[e.colonia]?baseCo(lugar(c)):null),e.fotos?.length||0,e.nota]}));
 }
 const csvColonias=()=>csvL(['id','nome','especie','nome_cientifico','origem','inicio','data_aproximada','moradia','modelo','local','latitude','longitude','precisao_m','entrada_voltada','azimute_magnetico','azimute_geografico','gta','mae_cria','mae_rainha','doou_campeiras','ativa','isca_nome','isca_modelo','isca_instalada','isca_local','isca_latitude','isca_longitude','isca_entrada','isca_azimute_magnetico','isca_azimute_geografico','saiu_da_isca'],Object.values(D.colonias).map(c=>{const L=lugar(c),i=D.iscas[c.isca],f=foiIsca(c);return[c.id,c.nome,(ESP[c.esp]||ESP.outra).n,cient(c),c.origem,c.inicio,!!c.aprox,casa(c).tipo,casa(c).modelo,L.local,L.lat,L.lon,L.prec,...azCsv(L),c.gta,c.doou?.cria,c.doou?.rainha,c.doou?.campeiras,ativa(c),...(f?[i?.nome,c.casa.modelo,i?.instalada||c.instalada,c.local,c.lat,c.lon,...azCsv(c),saiuIsca(c)?.quando]:Array(10).fill(''))]}));
-const csvIscas=()=>csvL(['id','nome','modelo','local','latitude','longitude','precisao_m','entrada_voltada','azimute_magnetico','azimute_geografico','instalada','ultimo_atrativo','situacao','encerrada','colonia_id','area_de_terceiros','autorizado_por'],Object.values(D.iscas).map(i=>[i.id,i.nome,i.tipo,i.local,i.lat,i.lon,i.prec,...azCsv(i),i.instalada,i.atrativo,i.situacao,i.fim,i.colonia,i.terceiros,i.autor]));
+const csvIscas=()=>csvL(['id','nome','modelo','local','latitude','longitude','precisao_m','entrada_voltada','azimute_magnetico','azimute_geografico','instalada','ultimo_atrativo','situacao','encerrada','colonia_id','area_de_terceiros','autorizado_por','n_revisoes','ultima_revisao','ultima_ocupacao','ultimo_estado'],Object.values(D.iscas).map(i=>[i.id,i.nome,i.tipo,i.local,i.lat,i.lon,i.prec,...azCsv(i),i.instalada,i.atrativo,i.situacao,i.fim,i.colonia,i.terceiros,i.autor,...(R=>[R.length,R[0]?.quando,R[0]?.dados.ocup,R[0]?.dados.estado])(revisoes(i.id))]));
 function icsTarefas(){
  const h=hoje(),z=s=>s.replace(/-/g,''),x=s=>String(s).replace(/([\\;,])/g,'\\$1').replace(/\n/g,'\\n'),st=new Date().toISOString().replace(/[-:]|\.\d+/g,'');
  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Meu meliponario//PT-BR',...tarefas().flatMap(t=>{const d=t.de<h?h:t.de;return['BEGIN:VEVENT',`UID:${t.key}@meliponario`,`DTSTAMP:${st}`,`DTSTART;VALUE=DATE:${z(d)}`,`DTEND;VALUE=DATE:${z(mais(d,1))}`,`SUMMARY:${x(t.tit+(t.col?': '+nomeCol(t.col):''))}`,`DESCRIPTION:${x(t.por)}`,'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${x(t.tit)}`,'TRIGGER:PT8H','END:VALARM','END:VEVENT']}),'END:VCALENDAR'].join('\r\n')+'\r\n';
@@ -690,7 +706,7 @@ function restaura(){
    const traz=async(p,tem)=>{if(!/^[a-z0-9]+$/.test(p?.k||''))return null;const ja=tem.find(x=>x.k===p.k);if(ja&&(!loja.nuvem||ja.a))return ja;if(F[p.k])return{k:p.k,a:await loja.poeFoto(p.k,new Blob([await F[p.k]()],{type:'image/jpeg'}))||''};return{k:p.k,a:/^[\w-]+$/.test(p.a||'')?p.a:''}};
    for(const c of COL)for(const[id,o]of Object.entries(b.dados[c]||{})){const a=D[c][id];if(!/^[\w.-]+$/.test(id)||a&&(a.mod||'')>=(o.mod||''))continue;
     const velhas=[a?.foto,...(a?.fotos||[])].filter(Boolean);
-    if(c==='colonias'&&o.foto)o.foto=await traz(o.foto,velhas);
+    if((c==='colonias'||c==='iscas')&&o.foto)o.foto=await traz(o.foto,velhas);
     if(c==='eventos'&&o.fotos){const L=[];for(const p of o.fotos){const r=await traz(p,velhas);if(r)L.push(r)}o.fotos=L}
     await grava(c,id,o);limpaFotos(velhas);n++}
    toast(n?`${n} itens restaurados.`:'Nada novo no backup.');render();
@@ -724,7 +740,8 @@ const A={
  marcar:b=>{const c=b.dataset.t,id=b.dataset.id,o=c==='colonias'?lugar(D[c][id]):D[c][id];abreFolha({t:'ponto',col:c,id,v:{coord:txtCoord(o),prec:o.prec,local:o.local,az:o.az,vira:o.vira}})},
  foco:b=>{const e=$('#p-'+CSS.escape(b.dataset.id));if(!e)return D.colonias[b.dataset.id]&&A.abrir(b);e.scrollIntoView({behavior:'smooth',block:'center'});e.classList.remove('alvo');void e.offsetWidth;e.classList.add('alvo')},
  ondeEstou:()=>{toast('Procurando você…');navigator.geolocation.getCurrentPosition(p=>{S.eu=[p.coords.latitude,p.coords.longitude,p.coords.accuracy];S.vista=null;$('#toast').hidden=true;if(S.aba==='iscas')render()},e=>toast(e.code===1?'A localização foi negada. Libere nas permissões do site.':'O GPS não respondeu. Tente em lugar aberto.'),{enableHighAccuracy:true,timeout:20000,maximumAge:5000})},
- editIsca:b=>abreFolha({t:'isca',edit:b.dataset.id,v:{...D.iscas[b.dataset.id],coord:txtCoord(D.iscas[b.dataset.id])}}),
+ revIsca:b=>abreFolha({t:'evento',tipo:'revisaisca',isca:b.dataset.id,v:{quando:hoje()}}),
+ editIsca:b=>abreFolha({t:'isca',edit:b.dataset.id,v:{...D.iscas[b.dataset.id],foto:D.iscas[b.dataset.id].foto?[{...D.iscas[b.dataset.id].foto}]:[],coord:txtCoord(D.iscas[b.dataset.id])}}),
  ocupou:b=>abreFolha({t:'ocupou',id:b.dataset.id,v:{inicio:hoje()}}),
  etiqueta:b=>etiqueta(b.dataset.id),
  atrativo:async b=>{const i=D.iscas[b.dataset.id],a={...i};await grava('iscas',i.id,{...i,atrativo:hoje(),mod:new Date().toISOString()});toast('Atrativo renovado.',()=>grava('iscas',i.id,a).then(()=>render()));render()},
@@ -732,7 +749,7 @@ const A={
  editCfg:()=>abreFolha({t:'config',v:{...cfg()}}),
  editPrazo:b=>abreFolha({t:'prazo',esp:b.dataset.e,v:{...prazo(b.dataset.e)}}),
  evento:b=>{const e=D.eventos[b.dataset.id];if(e.tipo==='contagem'||e.tipo==='divisao'||e.tipo==='doacao'){S.folha={t:'evento',tipo:e.tipo,edit:e.id,v:{}};$('#folha').innerHTML=`<form><div class="topo"><h2 id="ftit">${TIPO[e.tipo]}</h2><button type="button" data-a="fechar">Fechar</button></div><div class="corpo"><p><b>${esc(nomeCol(e.colonia))}</b>, ${curto(e.quando)}</p><p>${esc(resumo(e))}</p>${e.dados.conf?`<p class="s">Confiança: ${esc(e.dados.conf)}</p>`:''}</div><div class="pe"><button type="button" data-a="apagar">Apagar registro</button></div></form>`;$('#folha').showModal();return}
-  abreFolha({t:'evento',tipo:e.tipo,edit:e.id,v:{...e.dados,coord:txtCoord(e.dados),lugar:e.dados.para?'em outro lugar':'no mesmo lugar',cols:e.colonia?[e.colonia]:[],quando:e.quando,nota:e.nota,fotos:(e.fotos||[]).map(p=>({...p}))}})},
+  abreFolha({t:'evento',tipo:e.tipo,edit:e.id,...(e.isca?{isca:e.isca}:{}),v:{...e.dados,coord:txtCoord(e.dados),lugar:e.dados.para?'em outro lugar':'no mesmo lugar',cols:e.colonia?[e.colonia]:[],quando:e.quando,nota:e.nota,fotos:(e.fotos||[]).map(p=>({...p}))}})},
  apagar:async()=>{const id=S.folha.edit,e=D.eventos[id];fecha();await apaga('eventos',id);render();toast('Registro apagado.',()=>grava('eventos',id,e).then(()=>render()));if(e.fotos)setTimeout(()=>limpaFotos(e.fotos),9000)},
  adiar:b=>{const k=b.dataset.k;S.folha=null;$('#folha').innerHTML=`<form><div class="topo"><h2 id="ftit">Adiar tarefa</h2><button type="button" data-a="fechar">Fechar</button></div><div class="corpo" style="gap:8px">${[[1,'Até amanhã'],[3,'3 dias'],[7,'1 semana'],[15,'15 dias'],[30,'30 dias']].map(([n,t])=>`<button type="button" style="text-align:left" data-a="adia" data-k="${k}" data-n="${n}">${t}</button>`).join('')}</div></form>`;$('#folha').showModal()},
  adia:async b=>{const k=b.dataset.k;fecha();await grava('adiados',k,{ate:mais(hoje(),+b.dataset.n),mod:new Date().toISOString()});toast('Tarefa adiada.',()=>apaga('adiados',k).then(()=>render()));render()},
