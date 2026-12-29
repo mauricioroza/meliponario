@@ -1,0 +1,12 @@
+{
+  "name": "meliponario",
+  "version": "1.0.0",
+  "private": true,
+  "description": "App de manejo de abelhas sem ferrão, de uso próprio",
+  "scripts": {
+    "montar": "node montar.js",
+    "ver": "node montar.js && node servir.js",
+    "teste": "node montar.js && node testes/tudo.js"
+  },
+  "devDependencies": { "playwright": "1.63.0" }
+}

@@ -1,0 +1,4 @@
+// Abre a versão instalável em http://localhost:8080 (localhost libera GPS e bússola, como o https).
+const http=require('http'),fs=require('fs'),path=require('path'),raiz=path.join(__dirname,'docs'),porta=+process.argv[2]||8080;
+const T={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};
+http.createServer((q,r)=>{const f=path.join(raiz,path.normalize(decodeURIComponent(q.url.split('?')[0])).replace(/^([/\\])$/,'index.html'));if(!f.startsWith(raiz)){r.writeHead(403);return r.end()}fs.readFile(f,(e,d)=>{r.writeHead(e?404:200,{'content-type':T[path.extname(f)]||'application/octet-stream'});r.end(d)})}).listen(porta,'127.0.0.1',()=>console.log(`http://localhost:${porta}`));

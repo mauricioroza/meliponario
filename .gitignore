@@ -1,0 +1,11 @@
+node_modules/
+testes/saida/
+# dados pessoais: backups e exportações do app nunca vão para o repositório
+CLAUDE.local.md
+.claude/settings.local.json
+meliponario-*.json
+meliponario-*.zip
+registros*.csv
+colonias*.csv
+iscas*.csv
+*.ics

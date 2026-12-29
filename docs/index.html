@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meu meliponário</title>
+<meta name="claude:search" content="Caderno de campo para criar abelhas sem ferrão. Mostra as caixas em uma prateleira desenhada, lista as tarefas do dia, põe as iscas em um mapa, mede a direção da entrada com a bússola e guarda inspeções com fotos, alimentação, divisões e contagem de abelhas na entrada. Exporta CSV, agenda e backup. Também é um controle de colmeias, app de meliponicultura.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icone.svg"><meta name="theme-color" content="#ffc933"><link rel="stylesheet" href="leaflet.css"><script src="leaflet.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Gabarito:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1c0d1b);--ink:light-dark(#32102f,#f7e9f3);--soft:light-dark(#6d4c69,#c6a9c0);--line:light-dark(#e6d8e3,#4a2c46);--tint:light-dark(#faf2f8,#2b152a);--campo:light-dark(#ffc933,#4b1d46);--campoink:light-dark(#32102f,#ffe6a3);--red:light-dark(#c22715,#ff8670);--btn:light-dark(#32102f,#ffc933);--btnink:light-dark(#fff,#32102f);--tabua:light-dark(#8d5a34,#2a1026)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+h1,h2,h3{font-family:Gabarito,Figtree,system-ui,sans-serif;line-height:1.1;margin:0;font-weight:700}
+h1{font-size:clamp(32px,7vw,46px)}h2{font-size:24px}h3{font-size:18px}p{margin:0}
+.w{max-width:1080px;margin:0 auto;padding-inline:16px}
+.s{color:var(--soft);font-size:14px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:0;border-radius:10px;background:var(--tint);padding:8px 14px;touch-action:manipulation}
+button.p{background:var(--btn);color:var(--btnink);font-weight:600}button.t{background:none;text-decoration:underline;text-underline-offset:3px;padding-inline:6px}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#aviso{background:var(--red);color:var(--bg);padding:10px 16px;text-align:center;font-weight:600}
+.campo{background:var(--campo);color:var(--campoink);padding-top:22px}
+.campo .s{color:inherit}
+.prat{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));margin-top:10px}
+.prat button{background:none;border-radius:0;padding:0 4px 10px;color:inherit;display:flex;flex-direction:column;align-items:center;position:relative;line-height:1.2}
+.prat svg{width:100%;max-width:150px;height:auto;display:block}
+.prat .plank{height:10px;background:var(--tabua);width:calc(100% + 8px);margin-bottom:8px}
+.prat b{font-family:Gabarito,sans-serif;font-size:17px}.prat i{font-style:normal;font-size:13px}.prat i.sci{font-style:italic}
+.ret{display:block;width:100%;max-width:150px;aspect-ratio:12/13;padding:12% 7% 0;background:none;border-radius:0}
+.ret img{display:block;width:100%;height:100%;object-fit:cover;border-radius:12px 12px 0 0;background:var(--tint)}
+button.ret{padding:0;aspect-ratio:1;min-height:0}button.ret img{border-radius:12px}
+.tira{display:flex;flex-wrap:wrap;gap:8px}.tira>*{position:relative;width:76px;height:76px;padding:0;border-radius:10px;overflow:hidden;flex:none;background:var(--tint)}
+.tira img{width:100%;height:100%;object-fit:cover;display:block}.tira .x,.ret .x{font-size:12px;padding:6px;color:var(--soft)}
+.lista.e .tira{margin:0 0 12px 72px}
+.tira.g>*{width:104px;height:104px}.tira span button{position:absolute;inset:0 0 auto auto;width:44px;height:44px;min-height:0;padding:0;border-radius:0 0 0 12px;background:rgb(28 13 27/.78);color:#fff;font-size:24px;line-height:1}
+#ver{width:100%;max-width:none;height:100dvh;max-height:none;margin:0;border-radius:0;background:#1c0d1b;color:#f7e9f3}
+#ver[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
+.rolo{display:flex;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;min-width:0}.rolo figure{flex:0 0 100%;min-width:0;margin:0;scroll-snap-align:start;display:grid;place-items:center;height:100%}.rolo img{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
+#ver .leg{padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px));display:grid;gap:10px;background:#1c0d1b}#ver button{background:#3a1d38;color:#fff}#ver button:disabled{opacity:.4;cursor:default}
+.azl{display:flex;gap:12px;align-items:center}.azl svg{width:58px;height:58px;flex:none}.azl b{font:700 22px Gabarito,sans-serif;display:block}
+#bus .corpo{justify-items:center;text-align:center}#bus svg{width:min(66vw,250px);height:auto}#bus .rel{font-size:44px}#bus .dica{width:100%;text-align:left}
+.n{position:absolute;top:6px;right:10%;background:light-dark(#c22715,#ff8670);color:light-dark(#fff,#32102f);min-width:26px;height:26px;border-radius:13px;font-weight:600;font-size:14px;display:grid;place-items:center;padding-inline:6px}
+.duas{display:grid;gap:36px;padding-block:28px}
+@media(min-width:820px){.duas{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
+.lista{list-style:none;margin:12px 0 0;padding:0}
+.lista li{border-top:1px solid var(--line);padding:14px 0}
+.lista li:last-child{border-bottom:1px solid var(--line)}
+.ev{width:100%;text-align:left;background:none;padding:12px 0;border-radius:0;display:grid;grid-template-columns:62px 1fr;gap:10px;align-items:start}
+.lista.e li{padding:0}
+.at{color:var(--red);font-weight:600}
+.fatos{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px 20px;margin:16px 0}
+.fatos dt{font-size:14px;color:var(--soft)}.fatos dd{margin:0;font-weight:600}
+nav{position:fixed;inset:auto 0 0 0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px));z-index:5}
+nav button{flex:1;max-width:150px;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;min-height:58px;padding:6px 2px;color:var(--soft)}
+nav button[aria-current=page]{color:var(--ink);font-weight:600;background:var(--tint)}
+nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(100%,580px);max-width:100%;max-height:94dvh;margin:auto auto 0;border-radius:18px 18px 0 0;overflow:hidden}
+@media(min-width:640px){dialog{margin:auto;border-radius:18px}}
+dialog::backdrop{background:rgb(28 8 27/.6)}
+dialog form{display:flex;flex-direction:column;max-height:94dvh}
+.topo{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;background:var(--campo);color:var(--campoink)}
+.topo button{background:none;color:inherit}
+.corpo{overflow-y:auto;padding:16px;display:grid;gap:18px}
+.pe{padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+.pe .p{flex:1}
+fieldset{border:0;padding:0;margin:0}legend,label.l{font-weight:600;padding:0;margin-bottom:6px;display:block}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1.5px solid var(--line);background:none;flex:1 1 auto}
+.seg button[aria-pressed=true]{background:var(--btn);color:var(--btnink);border-color:var(--btn);font-weight:600}
+input,select,textarea{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px;font-size:16px}
+textarea{min-height:76px}
+.dica{background:var(--tint);border-radius:10px;padding:10px 12px;font-size:14px}
+.dica.r{color:var(--red);font-weight:600}
+.toast{position:fixed;left:50%;translate:-50% 0;bottom:calc(88px + env(safe-area-inset-bottom,0px));background:var(--btn);color:var(--btnink);border-radius:12px;padding:10px 16px;display:flex;gap:12px;align-items:center;z-index:9;max-width:calc(100vw - 32px)}
+.toast button{background:none;color:inherit;text-decoration:underline;font-weight:600}
+.toast[hidden]{display:none}
+.tap{display:grid;gap:10px;grid-template-rows:2fr 2fr 1fr;height:min(58dvh,520px);margin-block:12px}
+.tap.d2{grid-template-rows:2fr 1fr}
+.tap button{border-radius:18px;display:flex;justify-content:space-between;align-items:center;padding:12px 22px;font:700 22px Gabarito,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+.tap button:active{filter:brightness(.88)}
+.tap b{font-size:46px;font-variant-numeric:tabular-nums}
+.k0{background:#ffc933;color:#32102f}.k1{background:#32102f;color:#fff}.k2{background:#a5401f;color:#fff}
+:root[data-theme=dark] .k1{background:#7a4a74}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .k1{background:#7a4a74}}
+.rel{font:700 40px/1 Gabarito,sans-serif;font-variant-numeric:tabular-nums}
+.etq{border:3px solid var(--ink);border-radius:10px;padding:16px;font:700 22px/1.35 Gabarito,sans-serif;overflow-wrap:anywhere}
+.mapa{height:min(46dvh,400px);border-radius:14px;overflow:hidden;isolation:isolate;margin-top:14px;background:light-dark(#dfeac2,#26351f);color:light-dark(#32102f,#f7e9f3);position:relative}
+.mapa svg.cr{display:block;width:100%;height:100%}.mapa text{font:600 14px Figtree,system-ui,sans-serif;fill:currentColor;paint-order:stroke;stroke:light-dark(#dfeac2,#26351f);stroke-width:4px;stroke-linejoin:round}
+.mapa g[data-a]{cursor:pointer}.mapa .vz{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px}
+.pino{white-space:nowrap;font:600 14px Figtree,system-ui,sans-serif;color:#32102f;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
+.pino i{display:inline-block;width:18px;height:18px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #32102f;vertical-align:middle;margin-right:6px}
+a{color:inherit}a.b{display:inline-flex;align-items:center;min-height:44px;border-radius:10px;background:var(--tint);color:inherit;padding:8px 14px;text-decoration:none}
+.alvo{animation:alvo 1.6s}@keyframes alvo{from{background:var(--campo)}}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}td,th{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600;font-size:14px;color:var(--soft)}
+.bloco{padding-block:26px;border-top:1px solid var(--line);display:grid;gap:12px}.bloco:first-child{border-top:0}
+</style>
+<div id="aviso" role="status" hidden></div>
+<main id="app"><div class="campo"><div class="w" style="padding-bottom:40px"><h1>Meu meliponário</h1><p id="carga">Abrindo seus registros…</p></div></div></main>
+<nav id="nav" aria-label="Seções"></nav>
+<dialog id="folha" aria-labelledby="ftit"></dialog>
+<dialog id="ver" aria-label="Fotos"></dialog>
+<dialog id="bus" aria-labelledby="btit"></dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+<script>
+{
+/* ---------- datas ---------- */
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2=n=>String(n).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
+const hoje=()=>iso(new Date());
+const dt=s=>{const[a,b,c]=s.split('-');return new Date(+a,b-1,+c)};
+const mais=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return iso(d)};
+const dif=(a,b)=>Math.round((dt(b)-dt(a))/864e5);
+const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const curto=s=>{const d=dt(s);return `${d.getDate()} ${MES[d.getMonth()]}`+(d.getFullYear()!==new Date().getFullYear()?` ${d.getFullYear()}`:'')};
+const dias=n=>n===1?'1 dia':`${n} dias`;
+const ha=d=>{const n=dif(d,hoje());return n<1?'hoje':n===1?'ontem':`há ${n} dias`};
+const novoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const num=v=>v===''||v==null||isNaN(+String(v).replace(',','.'))?undefined:+String(v).replace(',','.');
+const br=(v,c=1)=>v.toLocaleString('pt-BR',{maximumFractionDigits:c});
+
+/* ---------- espécies e prazos (valores editáveis na aba Dados) ---------- */
+/* As 15 com mais cadastros na Adapar em novembro de 2024, nesta ordem: Santos, dissertação, UFPR, quadro 2 e gráfico 1 (p. 48 e 49).
+   Xarope: Senar 328, que só traz valor para jataí, iraí, Melipona e Scaptotrigona. Entrada (desenho): Witter e Nunes-Silva 2014; Nogueira-Neto 1997. */
+const ESP={
+ angustula:{n:'Jataí',s:'Tetragonisca angustula',ml:50,ent:'tubo'},
+ mandacaia:{n:'Mandaçaia',s:'Melipona quadrifasciata',ml:150,ent:'raios',mel:1},
+ droryana:{n:'Mirim-droriana',s:'Plebeia droryana',ml:null,ent:'furo'},
+ tubuna:{n:'Tubuna',s:'Scaptotrigona bipunctata',ml:150,ent:'funil'},
+ manduri:{n:'Manduri',s:'Melipona obscurior',ml:150,ent:'raios',mel:1},
+ fiebrigi:{n:'Jataí',s:'Tetragonisca fiebrigi',ml:50,ent:'tubo'},
+ guaraipo:{n:'Guaraipo',s:'Melipona bicolor',ml:150,ent:'raios',mel:1},
+ bora:{n:'Borá',s:'Tetragona clavipes',ml:null,ent:'furo'},
+ remota:{n:'Mirim-guaçu',s:'Plebeia remota',ml:null,ent:'furo'},
+ bugia:{n:'Bugia',s:'Melipona mondury',ml:150,ent:'raios',mel:1},
+ irai:{n:'Iraí',s:'Nannotrigona testaceicornis',ml:50,ent:'tubo'},
+ lineata:{n:'Jataí-da-terra',s:'Paratrigona lineata',ml:null,ent:'furo'},
+ canudo:{n:'Canudo',s:'Scaptotrigona depilis',ml:150,ent:'funil'},
+ emerina:{n:'Mirim-emerina',s:'Plebeia emerina',ml:null,ent:'tubo'},
+ nigriceps:{n:'Mirim-nigriceps',s:'Plebeia nigriceps',ml:null,ent:'furo'},
+ jatai:{n:'Jataí',s:'Tetragonisca sp.',ml:50,ent:'tubo',gen:1},
+ mirim:{n:'Mirim',s:'Plebeia sp.',ml:null,ent:'furo',gen:1},
+ scapto:{n:'Tubuna ou canudo',s:'Scaptotrigona sp.',ml:150,ent:'funil',gen:1},
+ outra:{n:'Outra espécie',s:'',ml:null,ent:'furo',gen:1}};
+const cient=c=>c.cient||ESP[c.esp]?.s||'';
+const especie=k=>{const e=ESP[k]||ESP.outra;return e.n+(e.s?` (${e.s})`:'')};
+const especieH=k=>{const e=ESP[k]||ESP.outra;return esc(e.n)+(e.s?` <i>${esc(e.s)}</i>`:'')};
+const opEsp=g=>Object.keys(ESP).filter(k=>!ESP[k].gen===!g).map(k=>[k,especie(k)]);
+const ESPECIES=[['','Escolha a espécie'],{g:'Mais cadastradas no Paraná',o:opEsp(0)},{g:'Se ainda não identificou',o:opEsp(1)}];
+const PADRAO={rev:20,iMin:30,iMax:90,atr:30};
+const CORES={madeira:['#d9a066','#b57a43'],branca:['#fbf7ee','#d8cfbf'],azul:['#4f9bd1','#2f739f'],amarela:['#ffe07a','#dcae2c'],verde:['#6fae5c','#4c8540']};
+const TIPO={inspecao:'Inspeção',alimentacao:'Alimentação',transferencia:'Transferência',divisao:'Divisão',doacao:'Doou para outra colônia',reforco:'Reforço',mudanca:'Mudança de lugar',colheita:'Colheita',contagem:'Contagem de voo',nota:'Anotação',lembrete:'Lembrete',fim:'Encerramento'};
+
+/* ---------- estado ---------- */
+const COL=['colonias','iscas','eventos','adiados','config'];
+const D=Object.fromEntries(COL.map(c=>[c,{}]));
+const S={aba:'hoje',id:null,folha:null,cont:null,pronto:false};
+let loja=null,baixador=null;
+
+const cfg=()=>D.config.geral||{};
+const prazo=e=>({...PADRAO,ml:ESP[e]?.ml,...(cfg().prazos?.[e]||{})});
+const eventos=(id,tipo)=>Object.values(D.eventos).filter(e=>(!id||e.colonia===id)&&(!tipo||e.tipo===tipo)).sort((a,b)=>b.quando.localeCompare(a.quando)||(b.criado||'').localeCompare(a.criado||''));
+const ult=(id,...t)=>eventos(id).find(e=>t.includes(e.tipo));
+const casa=c=>{const t=ult(c.id,'transferencia');return t?{tipo:'caixa',modelo:t.dados.modelo}:(c.casa||{tipo:'caixa'})};
+/* Onde a colônia está agora. O cadastro guarda o lugar de chegada (o da isca, se veio de isca) e não muda mais;
+   cada transferência ou mudança traz o lugar novo. ate: para antes desse registro. dono: registro que manda no lugar atual. */
+const lugar=(c,ate)=>{let L={local:c.local||'',lat:c.lat??null,lon:c.lon??null,prec:c.prec??null,az:c.az||null,vira:c.vira||'',dono:null};
+ for(const e of eventos(c.id).reverse()){if(e.id===ate)break;if(e.tipo!=='mudanca'&&e.tipo!=='transferencia')continue;const d=e.dados||{};
+  if(d.para)L={local:d.para,lat:null,lon:null,prec:null,az:null,vira:''};
+  if(d.local)L.local=d.local;if(d.lat!=null)Object.assign(L,{lat:d.lat,lon:d.lon,prec:d.prec??null});if(d.az||d.vira)Object.assign(L,{az:d.az||null,vira:d.vira||''});L.dono=e.id}
+ return L};
+const local=c=>lugar(c).local;
+const foiIsca=c=>c.casa?.tipo==='isca';
+const saiuIsca=c=>foiIsca(c)?eventos(c.id,'transferencia').pop():null;
+const ativa=c=>!ult(c.id,'fim');
+const ativas=()=>Object.values(D.colonias).filter(ativa).sort((a,b)=>(a.ordem||0)-(b.ordem||0)||a.nome.localeCompare(b.nome));
+const desde=c=>c.aprox?`${MES[dt(c.inicio).getMonth()]} ${dt(c.inicio).getFullYear()}, data aproximada`:curto(c.inicio);
+
+/* ---------- lugar ---------- */
+const ARQ=!/^https?:$/.test(location.protocol); // aberto como arquivo: o navegador recusa GPS, instalação e mapa
+const GPS=!self.claude?.use&&!ARQ&&isSecureContext&&'geolocation' in navigator; // o quadro do Claude bloqueia a localização
+function leCoord(t){
+ t=String(t??'').replace(/[−–]/g,'-').trim();if(!t)return null;
+ let m=t.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||t.match(/[@=:\/](-?\d+\.\d+),\s*(-?\d+\.\d+)/)||t.match(/^\(?\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*\)?$/)||t.match(/^(-?\d+,\d+)\s*[;,\s]\s*(-?\d+,\d+)$/);
+ if(!m){const g=[...t.matchAll(/(\d+(?:[.,]\d+)?)\s*°\s*(?:(\d+(?:[.,]\d+)?)\s*['′’]\s*)?(?:(\d+(?:[.,]\d+)?)\s*(?:["″”]|'')\s*)?([NSLEOW])/gi)];
+  if(g.length===2)m=[0,...g.map(x=>{const n=i=>+(x[i]||'0').replace(',','.'),a=n(1)+n(2)/60+n(3)/3600;return/[SOW]/i.test(x[4])?-a:a})]}
+ if(!m)return null;
+ const[a,b]=[m[1],m[2]].map(v=>+(+String(v).replace(',','.')).toFixed(6));
+ return Math.abs(a)<=90&&Math.abs(b)<=180?[a,b]:null;
+}
+const noBrasil=([a,b])=>a>=-34&&a<=6&&b>=-74&&b<=-28;
+const RAD=Math.PI/180;
+const metros=([a,b],[c,d])=>{const h=Math.sin((c-a)*RAD/2)**2+Math.cos(a*RAD)*Math.cos(c*RAD)*Math.sin((d-b)*RAD/2)**2;return 12742000*Math.asin(Math.sqrt(h))};
+const rumo=([a,b],[c,d])=>['ao norte','a nordeste','a leste','a sudeste','ao sul','a sudoeste','a oeste','a noroeste'][Math.round(((Math.atan2((d-b)*Math.cos(a*RAD),c-a)/RAD+360)%360)/45)%8];
+const dist=m=>m<1000?`${Math.round(m)} m`:`${br(m/1000)} km`;
+const tem=o=>o.lat!=null&&o.lon!=null;
+const irAte=o=>`<a class="b" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${+o.lat},${+o.lon}">Ir até lá</a>`;
+const longe=o=>tem(o)?(S.eu?(m=>m<=Math.max(S.eu[2]||0,8)?'Você está neste ponto.':`A ${dist(m)}, ${rumo(S.eu,[o.lat,o.lon])} de você.`)(metros(S.eu,[o.lat,o.lon])):'')+(o.prec?` Ponto com precisão de ± ${Math.round(o.prec)} m.`:''):'Sem ponto no mapa.';
+const txtCoord=o=>tem(o)?`${(+o.lat).toFixed(6)}, ${(+o.lon).toFixed(6)}`:'';
+/* devolve {lat,lon,prec}, ou uma mensagem de erro */
+function ponto(v){
+ if(!String(v.coord||'').trim())return{lat:null,lon:null,prec:null};
+ const c=leCoord(v.coord);if(!c)return'Não entendi as coordenadas. Use o formato -26.229500, -52.671600.';
+ if(!noBrasil(c))return'Esse ponto fica fora do Brasil. Confira o sinal de menos nos dois números.';
+ return{lat:c[0],lon:c[1],prec:v.prec||null};
+}
+/* ---------- direção da entrada ----------
+   az é {v: graus lidos, r: 'm' norte magnético ou 'g' geográfico, q: data da leitura}. O valor geográfico é calculado na hora, com as coordenadas. */
+const DIR8=['norte','nordeste','leste','sudeste','sul','sudoeste','oeste','noroeste'],dir8=g=>DIR8[Math.round(g/45)%8];
+/* World Magnetic Model 2025 (NOAA e BGS, domínio público), válido até o fim de 2029: g, h e variação anual de cada, n de 1 a 12 */
+const WMM=[-29351.8,0,12,0,-1410.8,4545.4,9.7,-21.5,-2556.6,0,-11.6,0,2951.1,-3133.6,-5.2,-27.7,1649.3,-815.1,-8,-12.1,1361,0,-1.3,0,-2404.1,-56.6,-4.2,4,1243.8,237.5,0.4,-0.3,453.6,-549.5,-15.6,-4.1,895,0,-1.6,0,799.5,278.6,-2.4,-1.1,55.7,-133.9,-6,4.1,-281.1,212,5.6,1.6,12.1,-375.6,-7,-4.4,-233.2,0,0.6,0,368.9,45.4,1.4,-0.5,187.2,220.2,0,2.2,-138.7,-122.9,0.6,0.4,-142,43,2.2,1.7,20.9,106.1,0.9,1.9,64.4,0,-0.2,0,63.8,-18.4,-0.4,0.3,76.9,16.8,0.9,-1.6,-115.7,48.8,1.2,-0.4,-40.9,-59.8,-0.9,0.9,14.9,10.9,0.3,0.7,-60.7,72.7,0.9,0.9,79.5,0,-0,0,-77,-48.9,-0.1,0.6,-8.8,-14.4,-0.1,0.5,59.3,-1,0.5,-0.8,15.8,23.4,-0.1,0,2.5,-7.4,-0.8,-1,-11.1,-25.1,-0.8,0.6,14.2,-2.3,0.8,-0.2,23.2,0,-0.1,0,10.8,7.1,0.2,-0.2,-17.5,-12.6,0,0.5,2,11.4,0.5,-0.4,-21.7,-9.7,-0.1,0.4,16.9,12.7,0.3,-0.5,15,0.7,0.2,-0.6,-16.8,-5.2,-0,0.3,0.9,3.9,0.2,0.2,4.6,0,-0,0,7.8,-24.8,-0.1,-0.3,3,12.2,0.1,0.3,-0.2,8.3,0.3,-0.3,-2.5,-3.3,-0.3,0.3,-13.1,-5.2,0,0.2,2.4,7.2,0.3,-0.1,8.6,-0.6,-0.1,-0.2,-8.7,0.8,0.1,0.4,-12.9,10,-0.1,0.1,-1.3,0,0.1,0,-6.4,3.3,0,0,0.2,0,0.1,-0,2,2.4,0.1,-0.2,-1,5.3,-0,0.1,-0.6,-9.1,-0.3,-0.1,-0.9,0.4,0,0.1,1.5,-4.2,-0.1,0,0.9,-3.8,-0.1,-0.1,-2.7,0.9,-0,0.2,-3.9,-9.1,-0,-0,2.9,0,0,0,-1.5,0,-0,-0,-2.5,2.9,0,0.1,2.4,-0.6,0,-0,-0.6,0.2,0,0.1,-0.1,0.5,-0.1,-0,-0.6,-0.3,0,-0,-0.1,-1.2,-0,0.1,1.1,-1.7,-0.1,-0,-1,-2.9,-0.1,0,-0.2,-1.8,-0.1,0,2.6,-2.3,-0.1,0,-2,0,0,0,-0.2,-1.3,0,-0,0.3,0.7,-0,0,1.2,1,-0,-0.1,-1.3,-1.4,-0,0.1,0.6,-0,-0,-0,0.6,0.6,0.1,-0,0.5,-0.1,-0,-0,-0.1,0.8,0,0,-0.4,0.1,0,-0,-0.2,-1,-0.1,-0,-1.3,0.1,-0,0,-0.7,0.2,-0.1,-0.1];
+function declina(lat,lon,quando){
+ const T=(q=>q.getFullYear()+(q-new Date(q.getFullYear(),0,1))/31556952e3-2025)(dt(quando||hoje())),f=lat*RAD,l=lon*RAD,s=Math.sin(f),c=Math.cos(f),a2=6378.137**2,b2=6356.7523142**2,N=a2/Math.sqrt(a2*c*c+b2*s*s),x=N*c,z=b2/a2*N*s,r=Math.hypot(x,z),ct=z/r,st=x/r,P=[[1]],Q=[[0]];
+ let X=0,Y=0,Z=0,i=0;
+ for(let n=1;n<=12;n++){P[n]=[];Q[n]=[];const q=(6371.2/r)**(n+2);for(let m=0;m<=n;m++,i+=4){
+  if(m===n){const k=n===1?1:Math.sqrt((2*n-1)/(2*n));P[n][n]=k*st*P[n-1][n-1];Q[n][n]=k*(st*Q[n-1][n-1]+ct*P[n-1][n-1])}
+  else{const k=Math.sqrt((n-1)**2-m*m),d=Math.sqrt(n*n-m*m);P[n][m]=((2*n-1)*ct*P[n-1][m]-k*(P[n-2]?.[m]||0))/d;Q[n][m]=((2*n-1)*(ct*Q[n-1][m]-st*P[n-1][m])-k*(Q[n-2]?.[m]||0))/d}
+  const g=WMM[i]+T*WMM[i+2],h=WMM[i+1]+T*WMM[i+3],co=Math.cos(m*l),se=Math.sin(m*l),v=g*co+h*se;X+=q*v*Q[n][m];Y+=q*m*(g*se-h*co)*P[n][m]/st;Z-=q*(n+1)*v*P[n][m]}}
+ const w=Math.atan2(z,x)-f;return Math.atan2(Y,X*Math.cos(w)-Z*Math.sin(w))/RAD;
+}
+const baseCo=o=>o&&tem(o)?[+o.lat,+o.lon]:leCoord(cfg().coord);
+const azInfo=(az,co)=>{const d=co?declina(co[0],co[1],az.q):null,g=az.r==='g'?az.v:d==null?null:Math.round(az.v+d+360)%360;return{g,d,txt:g==null?`${az.v}° magnético, ${dir8(az.v)}`:`${g}°, ${dir8(g)}`}};
+const txtEntrada=(o,co=baseCo(o))=>o.az?azInfo(o.az,co).txt:o.vira||'';
+const coForm=v=>leCoord(v.coord)||(c=>c&&!v.para&&tem(lugar(c))?baseCo(lugar(c)):leCoord(cfg().coord))(D.colonias[S.folha?.t==='evento'?v.cols?.[0]:0]);
+/* devolve {az,vira}, ou uma mensagem de erro */
+function leAz(v,co){let az=v.az||null;const x=String(v.azn??'').trim();if(!az&&x){const n=num(x);if(!(n>=0&&n<=360))return'O azimute vai de 0 a 360 graus.';az={v:Math.round(n)%360,r:v.azr==='geográfico'?'g':'m',q:hoje()}}return az?{az,vira:dir8(azInfo(az,co).g??az.v)}:{az:null,vira:v.vira||''}}
+const rosa=(g,id='')=>`<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="55" fill="var(--campo)"/><g ${id?`id="${id}"`:''} transform="rotate(${id?-g:0} 60 60)" fill="var(--campoink)" font-family="Gabarito,sans-serif" font-weight="700" font-size="15" text-anchor="middle">${Array.from({length:24},(_,i)=>`<path d="M60 7v${i%6?5:9}" stroke="var(--campoink)" stroke-width="${i%6?1:2.5}" transform="rotate(${i*15} 60 60)"/>`).join('')}${['N','L','S','O'].map((x,i)=>`<text x="60" y="30" transform="rotate(${i*90} 60 60)">${x}</text>`).join('')}</g><path d="M60 35l8 36-8-6-8 6z" fill="var(--red)" transform="rotate(${id?0:g} 60 60)"/></svg>`;
+function campoAz(f,v){
+ const az=v.az,med=TOQUE?`<button type="button" data-a="bussola">${az?'Medir de novo':'Medir com a bússola'}</button>`:'',ant=f.antes?`<p class="s" style="margin-top:6px">Antes: ${esc(f.antes)}. Se for mudar a direção, gire aos poucos. Nogueira-Neto.</p>`:'';
+ if(az){const i=azInfo(az,coForm(v));return `<fieldset><legend>${esc(f.r)}</legend><div class="azl">${rosa(i.g??az.v)}<p><b>${i.txt}</b><span class="s">${az.r==='g'?'Norte geográfico.':i.d==null?'Marque as coordenadas para converter ao norte geográfico.':`Bússola: ${az.v}°. Declinação no ponto: ${br(i.d)}°.`}</span></p></div><div class="row" style="margin-top:8px">${med}<button type="button" class="t" data-a="semAz">Apagar azimute</button></div><p class="s at" id="azst" role="status"></p>${ant}</fieldset>`}
+ return `<fieldset><legend>${esc(f.r)}</legend><div class="seg" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr))">${DIR8.map(o=>`<button type="button" style="padding-inline:4px" data-seg="vira" data-m="" data-v="${o}" aria-pressed="${v.vira===o}">${o}</button>`).join('')}</div><div class="row" style="margin-top:8px">${med}</div><p class="s at" id="azst" role="status"></p><label class="l" for="f-azn" style="margin-top:10px">Ou digite o azimute (graus)</label><input id="f-azn" data-f="azn" inputmode="decimal" value="${esc(v.azn)}" placeholder="0 a 360" autocomplete="off"><div class="seg" style="margin-top:6px" role="group" aria-label="Norte usado na leitura">${['magnético','geográfico'].map(o=>`<button type="button" data-seg="azr" data-m="" data-v="${o}" aria-pressed="${(v.azr||'magnético')===o}">Norte ${o}</button>`).join('')}</div><p class="s" style="margin-top:6px">Em princípio, a Embrapa indica a entrada para leste, onde o sol nasce, com atenção ao vento dominante.</p>${ant}</fieldset>`;
+}
+let bus=null;
+const paraBus=()=>{if(bus){removeEventListener(bus.ev,bus.f);clearTimeout(bus.t);bus=null}};
+function semBus(negou){paraBus();if($('#bus').open)$('#bus').close();const e=$('#azst');if(e)e.textContent=negou?'A permissão de sensores foi negada. Toque no ícone ao lado do endereço, abra Permissões e libere os sensores de movimento, ou digite a leitura de um app de bússola.':self.claude?.use?'A bússola não chega a esta página dentro do app do Claude. Abra a página no Chrome, ou digite a leitura de um app de bússola.':ARQ?'O navegador não libera a bússola para um arquivo. Digite a leitura de um app de bússola.':'Este aparelho não enviou leitura da bússola. Confira a permissão de sensores do site, ou digite a leitura de um app de bússola.'}
+async function abreBus(){
+ const F=S.folha;if(!F)return;
+ if(self.claude?.use)try{const pm=await Promise.race([claude.use('permissions'),new Promise(r=>setTimeout(r,4000))]),e=pm&&await pm.state?.('motion');if(e==='unavailable')return semBus();if(pm&&e!=='granted'){rasc({...estado(),por:'bussola'});await pm.request(['motion']);rasc()}}catch(e){rasc();return semBus()}
+ const E=self.DeviceOrientationEvent;if(!E)return semBus();
+ if(E.requestPermission)try{if(await E.requestPermission(true)==='denied')return semBus(1)}catch(e){} // true: leitura absoluta, com o magnetômetro. Sem resposta clara, o silêncio do sensor decide
+ if(S.folha!==F)return;
+ const co=coForm(F.v),d=co?declina(co[0],co[1]):null;
+ $('#bus').innerHTML=`<div class="topo"><h2 id="btit">Direção da entrada</h2><button type="button" data-a="fechaBus">Fechar</button></div><div class="corpo"><p>Fique atrás da caixa, com o celular deitado, e aponte o topo dele para onde a entrada aponta.</p>${rosa(0,'agulha')}<div><p class="rel" id="blei">…</p><p class="s" id="bsub">Procurando a bússola…</p></div><p class="dica">Afaste o celular de arame, telha metálica, ímã e ferramentas. Se a leitura parecer errada, faça um 8 no ar com ele antes de medir.</p></div><div class="pe"><button class="p" type="button" data-a="fixaBus" disabled>Fixar esta direção</button></div>`;
+ if(!$('#bus').open)$('#bus').showModal();
+ paraBus();const L=[];
+ bus={ev:'ondeviceorientationabsolute' in self?'deviceorientationabsolute':'deviceorientation',v:null,f:e=>{
+  const h=e.webkitCompassHeading??(e.absolute&&e.alpha!=null?360-e.alpha:null);if(h==null||!bus)return;
+  clearTimeout(bus.t);const a=performance.now();L.push([a,Math.sin(h*RAD),Math.cos(h*RAD)]);while(L[0][0]<a-1500)L.shift();
+  const sx=L.reduce((x,y)=>x+y[1],0)/L.length,cx=L.reduce((x,y)=>x+y[2],0)/L.length,R=Math.min(1,Math.hypot(sx,cx)),des=Math.sqrt(-2*Math.log(R||1e-9))/RAD,m=Math.round(Math.atan2(sx,cx)/RAD+360)%360,deitado=Math.abs(e.beta||0)<40&&Math.abs(e.gamma||0)<40,g=d==null?m:Math.round(m+d+360)%360;
+  if(bus.r&&a-bus.r<120)return;bus.r=a;bus.v=m;
+  $('#agulha').setAttribute('transform',`rotate(${-g} 60 60)`);$('#blei').textContent=d==null?`${m}° magnético`:`${g}°, ${dir8(g)}`;
+  $('#bsub').textContent=!deitado?'Deixe o celular deitado.':des>4?'Segure firme…':d==null?'Marque as coordenadas depois, e o app converte para o norte geográfico.':`Norte geográfico. Bússola: ${m}°, declinação ${br(d)}°.`;
+  $('[data-a=fixaBus]').disabled=!deitado||L.length<5}};
+ addEventListener(bus.ev,bus.f);bus.t=setTimeout(semBus,2500);
+}
+$('#bus').addEventListener('close',paraBus);
+/* aviso de distância ao mudar de ponto */
+function txtMuda(v){const c=D.colonias[v.cols?.[0]],L=c&&lugar(c,S.folha.edit),p=leCoord(v.coord),m=p&&L&&tem(L)?metros([L.lat,L.lon],p):null;
+ return m>=2000?`São ${dist(m)} do ponto anterior, acima dos 2 km que a Embrapa indica.`:`${m==null?'':`São ${dist(m)} do ponto anterior. `}Para mudar de ponto, a Embrapa indica poucos centímetros por dia ou, de uma vez, pelo menos 2 km. No meio-termo, as campeiras voltam ao lugar antigo e se perdem.`}
+const avMuda=()=>{const e=$('#avmuda');if(e)e.textContent=txtMuda(S.folha.v)};
+/* corrige o lugar atual sem mexer no que ficou guardado da isca */
+async function gravaLugar(id,n){
+ const c=D.colonias[id],L=lugar(c),m={},mod=new Date().toISOString();
+ if(n.local!==undefined&&n.local!==L.local)m.local=n.local;
+ if(txtCoord(n)!==txtCoord(L))Object.assign(m,{lat:n.lat,lon:n.lon,prec:n.prec});
+ if(JSON.stringify(n.az||null)!==JSON.stringify(L.az)||n.vira!==L.vira)Object.assign(m,{az:n.az||null,vira:n.vira});
+ if(!Object.keys(m).length)return;
+ if(L.dono){const e=D.eventos[L.dono],d={...e.dados,...m};if(d.para&&'local'in m){d.para=m.local||d.para;delete d.local}return grava('eventos',e.id,{...e,dados:d,mod})}
+ await grava('colonias',id,{...c,...m,mod});const i=D.iscas[c.isca];if(i)await grava('iscas',i.id,{...i,...m,mod});
+}
+let vig=null;
+const paraGps=()=>{if(vig){navigator.geolocation.clearWatch(vig.w);clearTimeout(vig.t);vig=null}};
+function ligaGps(){
+ paraGps();let m=null;const st=x=>{const e=$('#gpst');if(e)e.textContent=x};
+ const fim=()=>{paraGps();st(m?`Ponto marcado, com precisão de ± ${Math.round(m)} m.`:'O GPS não respondeu. Vá para um lugar mais aberto e tente de novo, ou cole as coordenadas.')};
+ st('Procurando o sinal do GPS…');
+ vig={t:setTimeout(fim,25000)};
+ vig.w=navigator.geolocation.watchPosition(p=>{
+  const c=p.coords;if(!S.folha||!$('#f-coord'))return paraGps();
+  if(m===null||c.accuracy<m){m=c.accuracy;S.folha.v.coord=$('#f-coord').value=`${c.latitude.toFixed(6)}, ${c.longitude.toFixed(6)}`;S.folha.v.prec=m;avMuda();st(`Precisão de ± ${Math.round(m)} m. Fique parado, estou melhorando…`)}
+  if(m<=6)fim();
+ },e=>{if(e.code===1){paraGps();st('A localização foi negada. Toque no ícone ao lado do endereço, abra Permissões e libere o local, ou cole as coordenadas.')}else if(m===null)fim()},{enableHighAccuracy:true,maximumAge:0,timeout:24000});
+}
+
+/* ---------- tarefas: nascem de um evento mais um prazo ---------- */
+function tarefas(h=hoje()){
+ const T=[],add=t=>T.push(t);
+ for(const c of ativas()){
+  const P=prazo(c.esp),k=casa(c),de=t=>eventos(c.id,t),aprox=c.aprox?' (data aproximada)':'';
+  const alimDesde=d=>de('alimentacao').some(e=>e.quando>=d);
+  const base={col:c.id};
+  if(k.tipo==='isca')add({...base,key:`tr_${c.id}`,tit:'Transferir da isca para a caixa',de:mais(c.inicio,P.iMin),ate:mais(c.inicio,P.iMax),acao:'transferencia',por:`Entre ${P.iMin} e ${P.iMax} dias após a captura${aprox}. Embrapa; Manual Tecnológico.`});
+  else{
+   const b=ult(c.id,'inspecao','transferencia')?.quando||c.inicio;
+   add({...base,key:`rev_${c.id}_${b}`,tit:'Revisar a colônia',de:mais(b,P.rev),ate:mais(b,P.rev),acao:'inspecao',por:`A cada ${P.rev} dias. Senar 328.`});
+  }
+  const tr=ult(c.id,'transferencia');
+  if(tr&&!alimDesde(tr.quando)&&dif(tr.quando,h)<=10)add({...base,key:`at_${tr.id}`,tit:'Alimentar após a transferência',de:mais(tr.quando,1),ate:mais(tr.quando,2),acao:'alimentacao',por:'24 horas depois de transferir. Manual Tecnológico.'});
+  const dv=ult(c.id,'divisao');
+  if(dv&&!alimDesde(dv.quando)&&dif(dv.quando,h)<=10)add({...base,key:`ad_${dv.id}`,tit:'Alimentar a colônia-mãe',de:mais(dv.quando,1),ate:mais(dv.quando,2),acao:'alimentacao',por:'24 horas depois de dividir. Manual Tecnológico.'});
+  const okRainha=d=>de('inspecao').some(e=>e.quando>d&&(e.dados.postura==='sim'||e.dados.rainha==='sim'));
+  if(c.origem==='divisão'){
+   if(!alimDesde(c.inicio)&&dif(c.inicio,h)<=30)add({...base,key:`af_${c.id}`,tit:'Alimentar a colônia-filha',de:mais(c.inicio,7),ate:mais(c.inicio,8),acao:'alimentacao',por:'7 dias depois da divisão. Senar 328.'});
+   if(!okRainha(c.inicio)){const doada=!!c.doou?.rainha;add({...base,key:`ra_${c.id}`,tit:doada?'Conferir se aceitou a rainha':'Verificar rainha e postura',de:mais(c.inicio,doada?3:15),ate:mais(c.inicio,doada?3:20),acao:'inspecao',por:(doada?'3 dias depois de doar a rainha.':'15 a 20 dias depois da divisão.')+' Senar 328.'})}
+  }
+  const rf=de('reforco').find(e=>e.dados.oque==='rainha');
+  if(rf&&!okRainha(rf.quando))add({...base,key:`rr_${rf.id}`,tit:'Conferir se aceitou a rainha',de:mais(rf.quando,3),ate:mais(rf.quando,3),acao:'inspecao',por:'3 dias depois de doar a rainha. Senar 328.'});
+  const al=ult(c.id,'alimentacao');
+  if(al&&al.dados.que==='xarope'&&!al.dados.sobra&&dif(al.quando,h)<=3)add({...base,key:`so_${al.id}`,tit:'Conferir se sobrou xarope',de:mais(al.quando,1),ate:mais(al.quando,1),acao:'sobra',ev:al.id,por:'A oferta deve acabar em até um dia. Senar 328.'});
+  const ins=ult(c.id,'inspecao');
+  if(ins&&['vazio','pouco'].includes(ins.dados.mel)&&!alimDesde(ins.quando))add({...base,key:`fr_${ins.id}`,tit:'Alimentar: pouca reserva de mel',de:ins.quando,ate:mais(ins.quando,1),acao:'alimentacao',por:'Com pouca reserva, o Senar sugere três ofertas por semana até a colônia se fortalecer.'});
+  else if(c.cada){const b=al?.quando||c.inicio;add({...base,key:`ap_${c.id}_${b}`,tit:'Alimentar (programado)',de:mais(b,+c.cada),ate:mais(b,+c.cada),acao:'alimentacao',por:`A cada ${c.cada} dias, como você definiu.`})}
+ }
+ for(const e of Object.values(D.eventos))if(e.tipo==='lembrete'&&!e.dados.feito&&(!e.colonia||D.colonias[e.colonia]&&ativa(D.colonias[e.colonia])))add({key:`le_${e.id}`,col:e.colonia,tit:e.dados.texto,de:e.dados.para,ate:e.dados.para,acao:'feito',ev:e.id,por:'Lembrete seu.'});
+ for(const i of Object.values(D.iscas))if(i.situacao==='instalada'){const b=i.atrativo||i.instalada;add({key:`at_${i.id}_${b}`,isca:i.id,tit:'Repor o atrativo da isca',de:mais(b,PADRAO.atr),ate:mais(b,PADRAO.atr),acao:'atrativo',por:'Uma vez por mês, até ocupar. Embrapa.'})}
+ const ano=+h.slice(0,4);
+ if(ativas().length&&cfg().adaparAno!==ano&&h<=`${ano}-06-30`)add({key:`ad_${ano}`,tit:`Atualizar o cadastro na Adapar (${ano})`,de:`${ano}-05-01`,ate:`${ano}-06-30`,acao:'adapar',por:'De 1º de maio a 30 de junho. Sem isso, a GTA não é emitida.'});
+ for(const t of T){const a=D.adiados[t.key]?.ate;if(a&&a>h){t.adiada=1;t.de=a;if(t.ate<a)t.ate=a}t.agora=t.de<=h;t.atraso=Math.max(0,dif(t.ate,h))}
+ return T.sort((a,b)=>b.agora-a.agora||a.ate.localeCompare(b.ate));
+}
+
+/* ---------- estatística da contagem ---------- */
+const poisson=n=>[n?n*Math.pow(1-1/(9*n)-1.96/(3*Math.sqrt(n)),3):0,(n+1)*Math.pow(1-1/(9*(n+1))+1.96/(3*Math.sqrt(n+1)),3)];
+const wilson=(k,n)=>{const z=1.96,p=k/n,d=1+z*z/n,c=(p+z*z/2/n)/d,h=z*Math.sqrt(p*(1-p)/n+z*z/4/n/n)/d;return[c-h,c+h]};
+const MODO={retorno:['Com pólen','Sem carga visível','Resina ou barro'],saida:['Saiu sem nada','Saiu com detrito']};
+function leitura(d){
+ const n=d.n.reduce((a,b)=>a+b,0),m=d.seg/60,[a,b]=poisson(n);
+ let t=`${br(n/m)} ${d.modo==='saida'?'saídas':'retornos'}/min (IC 95%: ${br(a/m)} a ${br(b/m)})`;
+ if(d.modo==='retorno'){t+=`; ${br(d.n[0]/m)} com pólen/min`;if(n>=50){const[w,x]=wilson(d.n[0],n);t+=`; ${br(100*d.n[0]/n,0)}% com pólen (${br(100*w,0)} a ${br(100*x,0)}%)`}}
+ return t;
+}
+
+/* ---------- resumo de um evento ---------- */
+const nomeCol=id=>D.colonias[id]?.nome||'colônia removida';
+function resumo(e){
+ const d=e.dados||{},j=a=>a.filter(Boolean).join('; ');let r='';
+ if(e.tipo==='inspecao')r=j([d.postura&&`postura: ${d.postura}`,d.rainha==='sim'&&'rainha vista',d.favos!=null&&`${d.favos} favos`,d.diam!=null&&`maior favo ${br(d.diam)} cm`,d.pop&&`população ${d.pop}`,d.mel&&`mel: ${d.mel}`,d.polen&&`pólen: ${d.polen}`,d.cerume&&`cerume ${d.cerume}`,d.sinais?.length&&d.sinais.join(' e '),d.inimigos?.length&&`inimigos: ${d.inimigos.join(', ')}`,d.entrada&&`entrada ${d.entrada}`]);
+ if(e.tipo==='alimentacao')r=j([d.ml!=null?`${d.que}, ${d.ml} ml`:d.que,d.sobra&&(d.sobra==='sim'?'sobrou: ofereça menos':'consumiu tudo')]);
+ const ent=(d.az||d.vira)&&`entrada ${txtEntrada(d,d.lat!=null?[d.lat,d.lon]:baseCo(D.colonias[e.colonia]&&lugar(D.colonias[e.colonia])))}`;
+ if(e.tipo==='transferencia')r=j([`para ${d.modelo||'caixa'}`,d.para?`levada para ${d.para}`:'no mesmo lugar',ent]);
+ if(e.tipo==='divisao')r=`formou ${nomeCol(d.filha)}`;
+ if(e.tipo==='doacao')r=`${d.oque} para ${nomeCol(d.para)}`;
+ if(e.tipo==='reforco')r=j([d.oque,d.de&&`de ${nomeCol(d.de)}`]);
+ if(e.tipo==='mudanca')r=j([`para ${d.para}`,ent,d.gta&&`GTA ${d.gta}`]);
+ if(e.tipo==='colheita')r=`${d.produto}: ${d.qtd??'?'} ${d.un||'ml'}`;
+ if(e.tipo==='contagem')r=leitura(d);
+ if(e.tipo==='lembrete')r=j([d.texto,`para ${curto(d.para)}`,d.feito&&'feito']);
+ if(e.tipo==='fim')r=d.causa;
+ return j([r,d.temp!=null&&`${br(d.temp)} °C`,e.nota]);
+}
+
+/* ---------- fotos ----------
+   Cada foto é {k: código do app, a: id do arquivo na conta do Claude}. A imagem fica fora do banco: nos arquivos da página, ou na gaveta "fotos" do aparelho.
+   Enquanto não é salva, leva também b, a imagem já reduzida. */
+const TOQUE=matchMedia('(pointer:coarse)').matches,LADO=1600,URLF={};
+const COMFOTO=['inspecao','transferencia','reforco','mudanca','colheita','fim'];
+const imgF=(p,alt='')=>{const u=URLF[p.k]||(loja?.nuvem&&/^[\w-]+$/.test(p.a||'')?'/_blob/'+p.a:'');return `<img alt="${esc(alt)}" loading="lazy" decoding="async" ${u?`src="${esc(u)}"`:`data-ft="${esc(p.k)}"`}>`};
+const semFoto=i=>{i.classList.add('x');i.alt='Foto não encontrada'};
+function hidrata(){document.querySelectorAll('img[data-ft]').forEach(async i=>{const k=i.dataset.ft;i.removeAttribute('data-ft');try{if(!URLF[k]){const b=await loja.leFoto({k});if(!b)return semFoto(i);URLF[k]||=URL.createObjectURL(b)}i.src=URLF[k]}catch(e){semFoto(i)}})}
+addEventListener('error',e=>{if(e.target.tagName==='IMG'&&e.target.closest('.tira,.ret,.rolo'))semFoto(e.target)},true);
+function fotosDe(id){const c=D.colonias[id],L=eventos(id).reverse().flatMap(e=>(e.fotos||[]).map(p=>({p,q:e.quando,t:TIPO[e.tipo],tipo:e.tipo,id})));if(c?.foto&&!L.some(x=>x.p.k===c.foto.k))L.unshift({p:c.foto,t:'Foto de exibição',tipo:'exibicao',id});return L}
+const todasFotos=()=>{const v={};for(const id in D.colonias)for(const x of fotosDe(id))v[x.p.k]||=x;return Object.values(v)};
+const usada=k=>Object.values(D.colonias).some(c=>c.foto?.k===k)||Object.values(D.eventos).some(e=>e.fotos?.some(p=>p.k===k));
+const limpaFotos=L=>{for(const p of L||[])if(p&&!usada(p.k)){Promise.resolve(loja.delFoto(p)).catch(()=>{});if(URLF[p.k]){URL.revokeObjectURL(URLF[p.k]);delete URLF[p.k]}}};
+async function reduz(arq){
+ let im,u;
+ try{im=await createImageBitmap(arq,{imageOrientation:'from-image'})}
+ catch(e){u=URL.createObjectURL(arq);im=new Image();im.src=u;try{await im.decode()}finally{URL.revokeObjectURL(u)}}
+ const e=Math.min(1,LADO/Math.max(im.width,im.height)),q=document.createElement('canvas');q.width=Math.max(1,Math.round(im.width*e));q.height=Math.max(1,Math.round(im.height*e));
+ const g=q.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,q.width,q.height);g.imageSmoothingQuality='high';g.drawImage(im,0,0,q.width,q.height);im.close?.();
+ const b=await new Promise(r=>q.toBlob(r,'image/jpeg',.82));if(!b)throw 0;return b;
+}
+function escolhe(at){return new Promise(r=>{const i=document.createElement('input');i.type='file';i.hidden=true;Object.assign(i,at);if(at.capture)i.setAttribute('capture',at.capture);const fim=()=>{r([...i.files]);i.remove()};i.onchange=fim;i.oncancel=fim;document.body.append(i);i.click()})}
+/* alguns celulares fecham a página ao abrir a câmera: o que foi digitado volta */
+const estado=()=>({aba:S.aba,id:S.id,cont:S.cont,folha:S.folha&&{...S.folha,v:Object.fromEntries(Object.entries(S.folha.v||{}).map(([k,x])=>[k,k==='fotos'||k==='foto'?(x||[]).filter(p=>!p.b):x]))}});
+const rasc=x=>{try{x?sessionStorage.setItem('rascunho',JSON.stringify(x)):sessionStorage.removeItem('rascunho')}catch(e){}};
+async function pegaFotos({f,um,cam}){
+ const F=S.folha;rasc(estado());
+ const L=await escolhe({accept:'image/*',multiple:!um&&!cam,...(cam?{capture:'environment'}:{})});rasc();
+ if(!L.length||S.folha!==F)return;
+ const st=$('#ft-'+f),novas=[],ruins=[];
+ for(const x of um?L.slice(0,1):L){if(st)st.textContent=L.length>1?`Preparando ${novas.length+ruins.length+1} de ${L.length}…`:'Preparando a foto…';try{const b=await reduz(x),k=novoId();URLF[k]=URL.createObjectURL(b);novas.push({k,b})}catch(e){ruins.push(x.name)}}
+ if(S.folha!==F)return;
+ if(novas.length)F.v[f]=um?novas:[...(F.v[f]||[]),...novas];
+ redesenha();if(ruins.length)falha(`Não consegui abrir: ${ruins.join(', ')}. Use uma imagem JPG ou PNG.`);
+}
+async function guardaFotos(L=[]){
+ const b=$('#folha [type=submit]'),n=L.filter(p=>p.b).length;let i=0;
+ try{for(const p of L)if(p.b){if(b)b.textContent=n>1?`Salvando foto ${++i} de ${n}`:'Salvando a foto';p.a=await loja.poeFoto(p.k,p.b)||'';delete p.b}}
+ finally{if(b)b.textContent='Salvar'}
+ return L.map(p=>({k:p.k,a:p.a||''}));
+}
+let V=null;
+function verFotos(id,k){
+ const L=fotosDe(id);V={L,i:Math.max(0,L.findIndex(x=>x.p.k===k)),id};
+ $('#ver').innerHTML=`<div class="rolo">${L.map(x=>`<figure>${imgF(x.p,`${x.t} de ${nomeCol(id)}`)}</figure>`).join('')}</div><div class="leg"><p id="vleg" role="status"></p><div class="row"><button type="button" data-a="vfAnt">Anterior</button><button type="button" data-a="vfProx">Próxima</button><button type="button" data-a="vfUsar">Usar como exibição</button><button type="button" data-a="vfFechar">Fechar</button></div></div>`;
+ $('#ver').showModal();hidrata();const r=$('.rolo');r.scrollLeft=V.i*r.clientWidth;r.onscroll=()=>{const i=Math.round(r.scrollLeft/r.clientWidth);if(i!==V.i&&V.L[i]){V.i=i;legV()}};legV();
+}
+function legV(){const x=V.L[V.i],n=V.L.length;$('#vleg').textContent=`${nomeCol(V.id)}. ${x.t}${x.q?`, ${curto(x.q)}`:''}${n>1?` (${V.i+1} de ${n})`:''}`;for(const[a,f]of[['vfAnt',V.i===0],['vfProx',V.i===n-1]]){const b=$(`[data-a=${a}]`);b.hidden=n<2;b.disabled=f}$('[data-a=vfUsar]').hidden=D.colonias[V.id].foto?.k===x.p.k}
+const andaV=d=>{const i=V.i+d;if(!V.L[i])return;V.i=i;const r=$('.rolo');r.scrollTo({left:i*r.clientWidth});legV()};
+addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d&&$('#ver').open){e.preventDefault();andaV(d)}});
+
+/* ---------- zip sem compressão, para o backup com fotos ---------- */
+const CRC=Uint32Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^n>>>1:n>>>1;return n>>>0});
+const crc32=b=>{let c=~0;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^c>>>8;return~c>>>0};
+function fazZip(arqs){
+ const h=new Date(),dd=(h.getFullYear()-1980)<<9|(h.getMonth()+1)<<5|h.getDate(),hh=h.getHours()<<11|h.getMinutes()<<5,P=[],C=[];let pos=0,tc=0;
+ for(const[nome,b]of arqs){const n=new TextEncoder().encode(nome),crc=crc32(b),cab=(sig,t,off)=>{const v=new DataView(new ArrayBuffer(t)),o=sig===0x02014b50?2:0;v.setUint32(0,sig,true);if(o)v.setUint16(4,20,true);v.setUint16(4+o,20,true);v.setUint16(6+o,2048,true);v.setUint16(10+o,hh,true);v.setUint16(12+o,dd,true);v.setUint32(14+o,crc,true);v.setUint32(18+o,b.length,true);v.setUint32(22+o,b.length,true);v.setUint16(26+o,n.length,true);if(o)v.setUint32(42,off,true);return v.buffer};
+  P.push(cab(0x04034b50,30),n,b);C.push(cab(0x02014b50,46,pos),n);pos+=30+n.length+b.length;tc+=46+n.length}
+ const f=new DataView(new ArrayBuffer(22));f.setUint32(0,0x06054b50,true);f.setUint16(8,arqs.length,true);f.setUint16(10,arqs.length,true);f.setUint32(12,tc,true);f.setUint32(16,pos,true);
+ return new Blob([...P,...C,f.buffer],{type:'application/zip'});
+}
+async function abreZip(arq){
+ const u=new Uint8Array(await arq.arrayBuffer()),v=new DataView(u.buffer),R={};let e=u.length-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw 0;
+ let q=v.getUint32(e+16,true);for(let i=v.getUint16(e+10,true);i--;){const m=v.getUint16(q+10,true),t=v.getUint32(q+20,true),n=v.getUint16(q+28,true),o=v.getUint32(q+42,true),nome=new TextDecoder().decode(u.subarray(q+46,q+46+n));
+  R[nome]=async()=>{const a=o+30+v.getUint16(o+26,true)+v.getUint16(o+28,true),b=u.subarray(a,a+t);return m===8?new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()):b};
+  q+=46+n+v.getUint16(q+30,true)+v.getUint16(q+32,true)}
+ return R;
+}
+
+/* ---------- desenho das caixas ---------- */
+function desenho(c){
+ const E=ESP[c.esp]||ESP.outra,k=casa(c);
+ if(k.tipo==='isca')return `<svg viewBox="0 0 120 130" aria-hidden="true"><path d="M60 0V14" stroke="#6b4a2f" stroke-width="3"/><path d="M42 14h36q8 4 8 16v58q0 12-14 16l-5 6H53l-5-6q-14-4-14-16V30q0-12 8-16z" fill="#2a2430"/><path d="M42 14h12q-8 6-8 18v56q0 12 6 18-18-4-18-18V30q0-12 8-16z" fill="#4b4354"/><path d="M34 40q26 8 52 0M34 74q26 8 52 0" stroke="#15111a" stroke-width="2" fill="none"/><path d="M52 108h16v8q0 4 6 4h8v8H68q-16 0-16-14z" fill="#f3f0ea" stroke="#b9b2a6"/><circle cx="83" cy="124" r="5" fill="#2a1a12"/><circle cx="96" cy="112" r="2.6" fill="#32102f"/><circle cx="103" cy="121" r="2.2" fill="#32102f"/></svg>`;
+ const[a,b]=CORES[c.cor]||CORES.madeira;
+ const ent={tubo:'<rect x="52" y="93" width="22" height="9" rx="4" fill="#f5e2ad" stroke="#b08a45" transform="rotate(-12 60 97)"/><ellipse cx="73" cy="95" rx="3.4" ry="4.8" fill="#4a2c1d"/><g fill="#5a3410"><circle cx="86" cy="88" r="2.4"/><circle cx="92" cy="98" r="2.2"/><circle cx="83" cy="103" r="2.2"/></g>',
+  raios:'<g stroke="#7a5a45" stroke-width="3" stroke-linecap="round">'+Array.from({length:12},(_,i)=>{const t=i*Math.PI/6;return`<path d="M${(60+7*Math.cos(t)).toFixed(1)} ${(96+7*Math.sin(t)).toFixed(1)}L${(60+13*Math.cos(t)).toFixed(1)} ${(96+13*Math.sin(t)).toFixed(1)}"/>`}).join('')+'</g><circle cx="60" cy="96" r="7" fill="#9b7a62"/><circle cx="60" cy="96" r="3.6" fill="#1d0f0a"/><circle cx="60" cy="96" r="1.6" fill="#ffc933"/>',
+  funil:'<path d="M54 92l24-7v24l-24-7z" fill="#5b3420"/><ellipse cx="78" cy="97" rx="5" ry="12" fill="#7b4a2d"/><ellipse cx="79" cy="97" rx="3" ry="8.5" fill="#1d0f0a"/><g fill="#1d0f0a"><circle cx="91" cy="90" r="2.6"/><circle cx="96" cy="101" r="2.6"/></g>',
+  furo:'<circle cx="60" cy="96" r="5" fill="#1d0f0a"/>'}[E.ent];
+ return `<svg viewBox="0 0 120 130" aria-hidden="true"><path d="M20 38h72v90H20z" fill="${a}"/><path d="M92 38l12-6v90l-12 6z" fill="${b}"/><path d="M20 60h72l12-6M20 82h72l12-6" stroke="${b}" stroke-width="2.5" fill="none"/><path d="M10 38l14-16h78l12 10-14 8H10z" fill="#8c3b22"/><path d="M10 38h90l14-6v6l-14 7H10z" fill="#64250f"/><path d="M36 24l-8 13M54 24l-5 13M72 24l-2 13M90 24l3 13" stroke="#64250f" stroke-width="2"/>${ent}</svg>`;
+}
+
+/* ---------- telas ---------- */
+const quandoTxt=t=>t.adiada?`adiada para ${curto(t.de)}`:t.atraso>0?`<span class="at">atrasada ${t.atraso} ${t.atraso>1?'dias':'dia'}</span>`:t.agora?(t.ate===hoje()?'para hoje':`até ${curto(t.ate)}`):`a partir de ${curto(t.de)}`;
+const BOT={inspecao:'Inspecionar',alimentacao:'Registrar',transferencia:'Já transferi',sobra:'Conferir',feito:'Feito',atrativo:'Repus hoje',adapar:'Já atualizei'};
+const liT=(t,q)=>`<li><div class="row" style="justify-content:space-between;align-items:start;flex-wrap:nowrap"><div><h3>${esc(t.tit)}</h3><p>${t.col?esc(nomeCol(t.col))+': ':t.isca?esc(D.iscas[t.isca].nome)+': ':''}${quandoTxt(t)}</p></div></div><p class="s">${esc(t.por)}</p>${q?`<div class="row" style="margin-top:8px"><button class="p" data-a="tarefa" data-k="${t.key}">${BOT[t.acao]}</button><button class="t" data-a="adiar" data-k="${t.key}">Adiar</button></div>`:''}</li>`;
+const liE=(e,nome)=>`<li><button class="ev" data-a="evento" data-id="${e.id}"><span class="s">${curto(e.quando)}</span><span><b>${TIPO[e.tipo]}</b>${nome&&e.colonia?`, ${esc(nomeCol(e.colonia))}`:''}<br><span class="s">${esc(resumo(e))||'sem detalhes'}</span></span></button>${e.fotos?.length?`<div class="tira">${e.fotos.map(p=>`<button data-a="verFoto" data-c="${esc(e.colonia)}" data-k="${esc(p.k)}">${imgF(p,`Abrir foto de ${curto(e.quando)}`)}</button>`).join('')}</div>`:''}</li>`;
+
+function vHoje(){
+ const T=tarefas(),A=T.filter(t=>t.agora&&!t.adiada),F=T.filter(t=>(!t.agora||t.adiada)&&dif(hoje(),t.de)<=45),cs=ativas(),ev=eventos().slice(0,6);
+ const d=new Date(),data=d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
+ return `<div class="campo"><div class="w"><h1>${esc(cfg().meliponario||'Meu meliponário')}</h1><p>${data}</p><div class="prat">${cs.map(c=>{const n=A.filter(t=>t.col===c.id).length;return`<button data-a="abrir" data-id="${c.id}">${n?`<span class="n" aria-label="${n} para fazer">${n}</span>`:''}${c.foto?`<span class="ret">${imgF(c.foto)}</span>`:desenho(c)}<span class="plank"></span><b>${esc(c.nome)}</b>${c.nome===ESP[c.esp]?.n?'':`<i>${esc((ESP[c.esp]||ESP.outra).n)}</i>`}<i class="sci">${esc(cient(c))}</i><i>${casa(c).tipo==='isca'?'na isca':'na caixa'}</i></button>`}).join('')}<button data-a="novaCol"><svg viewBox="0 0 120 130" aria-hidden="true"><path d="M26 46h68v80H26z" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="7 6"/><path d="M60 72v28M46 86h28" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg><span class="plank"></span><b>Nova colônia</b><i>${cs.length?'caixa ou isca':'comece por aqui'}</i></button></div></div></div>
+ <div class="w duas"><section><h2>Para fazer agora</h2>${A.length?`<ul class="lista">${A.map(t=>liT(t,1)).join('')}</ul>`:`<p style="margin-top:12px">${cs.length?'Nada pendente hoje.':'As tarefas aparecem quando houver colônias cadastradas.'}</p>`}
+ <div class="row" style="margin-top:16px"><button class="p" data-a="registrar">Registrar manejo</button><button data-a="novo" data-t="lembrete">Criar lembrete</button></div></section>
+ <section>${F.length?`<h2>Próximas</h2><ul class="lista">${F.slice(0,6).map(t=>liT(t)).join('')}</ul>`:''}${ev.length?`<h2 style="margin-top:${F.length?32:0}px">Últimos registros</h2><ul class="lista e">${ev.map(e=>liE(e,1)).join('')}</ul>`:''}</section></div>`;
+}
+function eraIsca(c,L,t1,i){
+ const ini=i?.instalada||c.instalada,F=[['Isca',[i?.nome,c.casa.modelo].filter(Boolean).join(', ')||'sem modelo anotado'],ini&&['Instalada',curto(ini)],['Captura',desde(c)],ini&&!c.aprox&&['Tempo até ocupar',dias(dif(ini,c.inicio))],i?.atrativo&&['Último atrativo',curto(i.atrativo)],['Lugar da isca',c.local||'não informado'],['Coordenadas',txtCoord(c)||'sem ponto'],['Entrada da isca',txtEntrada(c)||'não informada'],i?.autor&&['Autorização',i.autor],t1&&['Passou para a caixa',`${curto(t1.quando)}, ${c.aprox?'cerca de ':''}${dias(dif(c.inicio,t1.quando))} depois`],t1&&tem(c)&&tem(L)&&txtCoord(c)!==txtCoord(L)&&['Da isca até a caixa',`${dist(metros([c.lat,c.lon],[L.lat,L.lon]))}, ${rumo([c.lat,c.lon],[L.lat,L.lon])}`]].filter(Boolean);
+ return `<h2 style="margin-top:28px">${t1?'Quando era isca':'A isca'}</h2><dl class="fatos">${F.map(([a,b])=>`<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>${t1?`<button class="t" style="padding-left:0" data-a="editEra" data-id="${c.id}">Corrigir dados da isca</button>`:''}`;
+}
+function vCol(c){
+ const L=lugar(c),t1=saiuIsca(c),is=D.iscas[c.isca],ev=eventos(c.id),k=casa(c),A=tarefas().filter(t=>t.col===c.id),[i1,i2]=eventos(c.id,'inspecao'),on=ativa(c);
+ const dlt=i1&&i2&&i1.dados.diam!=null&&i2.dados.diam!=null?i1.dados.diam-i2.dados.diam:null;
+ const doou=c.doou?Object.entries(c.doou).filter(x=>x[1]).map(([a,b])=>`${a} de ${nomeCol(b)}`).join('; '):'';
+ const F=[['Origem',[c.origem,doou].filter(Boolean).join(': ')||'não informada'],['Desde',desde(c)],['Moradia',k.tipo==='isca'?(k.modelo||'isca'):(k.modelo||'caixa')],['Local',L.local||'não informado'],['Entrada voltada para',txtEntrada(L)||'não informada'],['Última inspeção',i1?`${curto(i1.quando)}, ${ha(i1.quando)}`:'nenhuma ainda'],dlt!=null&&['Maior favo',`${br(i2.dados.diam)} para ${br(i1.dados.diam)} cm`],['GTA de entrada',c.gta||'em branco'],c.quar&&['Situação','em quarentena: não transportar']].filter(Boolean);
+ return `<div class="campo"><div class="w" style="padding-bottom:18px"><button class="t" data-a="aba" data-v="hoje" style="color:inherit;padding-left:0">Voltar</button><div class="row" style="flex-wrap:nowrap;gap:18px"><div style="flex:0 0 116px">${c.foto?`<button class="ret" data-a="verFoto" data-c="${c.id}" data-k="${esc(c.foto.k)}">${imgF(c.foto,`Abrir foto de ${c.nome}`)}</button>`:desenho(c)}</div><div><h1>${esc(c.nome)}</h1><p>${esc((ESP[c.esp]||ESP.outra).n)} <i>${esc(cient(c))}</i></p>${on?'':'<p><b>Encerrada</b></p>'}<button class="t" style="color:inherit;padding-left:0" data-a="fotoCol" data-id="${c.id}">${c.foto?'Trocar foto':'Adicionar foto'}</button></div></div></div></div>
+ <div class="w duas"><section>${on?`<div class="row"><button class="p" data-a="novo" data-t="inspecao" data-c="${c.id}">Inspecionar</button><button data-a="novo" data-t="alimentacao" data-c="${c.id}">Alimentar</button><button data-a="contar" data-c="${c.id}">Contar voo</button><button data-a="registrar" data-c="${c.id}">Outro manejo</button></div>`:''}
+ <dl class="fatos">${F.map(([a,b])=>`<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>${c.nota?`<p>${esc(c.nota)}</p>`:''}<button class="t" style="padding-left:0" data-a="editCol" data-id="${c.id}">Editar cadastro</button>${tem(L)?` ${irAte(L)}`:''}
+ ${A.length?`<h2 style="margin-top:20px">Tarefas</h2><ul class="lista">${A.map(t=>liT(t,t.agora&&!t.adiada)).join('')}</ul>`:''}${foiIsca(c)&&(t1||is)?eraIsca(c,L,t1,is):''}</section>
+ <section><h2>Histórico</h2>${ev.length?`<ul class="lista e">${ev.map(e=>liE(e)).join('')}</ul>`:'<p style="margin-top:12px">Nenhum registro ainda.</p>'}</section></div>`;
+}
+const naIsca=()=>ativas().filter(c=>casa(c).tipo==='isca');
+function pontos(){
+ const P=[...Object.values(D.iscas).filter(i=>i.situacao==='instalada'&&tem(i)).map(i=>({id:i.id,n:i.nome,t:'isca',lat:+i.lat,lon:+i.lon})),...naIsca().map(c=>[c,lugar(c)]).filter(x=>tem(x[1])).map(([c,L])=>({id:c.id,n:c.nome,t:'enxame',lat:+L.lat,lon:+L.lon})),...Object.values(D.colonias).filter(c=>saiuIsca(c)&&tem(c)).map(c=>({id:c.id,n:`${c.nome} (foi isca)`,t:'foi',lat:+c.lat,lon:+c.lon}))];
+ const h=leCoord(cfg().coord);if(h&&P.length)P.push({id:'casa',n:'Meliponário',t:'casa',lat:h[0],lon:h[1]});
+ if(S.eu)P.push({id:'eu',n:'Você',t:'eu',lat:S.eu[0],lon:S.eu[1]});
+ return P;
+}
+const COR={foi:'#9b8f98',isca:'#ffc933',enxame:'#c22715',casa:'#32102f',eu:'#2f6fd1'};
+/* croqui em escala, sem imagem de fundo: usado dentro do Claude */
+function croqui(el,P){
+ const W=el.clientWidth,H=el.clientHeight,la=P.reduce((s,p)=>s+p.lat,0)/P.length,lo=P.reduce((s,p)=>s+p.lon,0)/P.length;
+ const q=P.map(p=>({...p,x:(p.lon-lo)*111320*Math.cos(la*RAD),y:(la-p.lat)*110574})),lim=k=>[Math.min(...q.map(p=>p[k])),Math.max(...q.map(p=>p[k]))];
+ const[x0,x1]=lim('x'),[y0,y1]=lim('y'),k=Math.min((W-150)/Math.max(x1-x0,60),(H-110)/Math.max(y1-y0,40)),X=x=>W/2+(x-(x0+x1)/2)*k,Y=y=>H/2+(y-(y0+y1)/2)*k;
+ let e=1;for(const n of[1,2,5,10,20,50,100,200,500,1e3,2e3,5e3,1e4,2e4,5e4,1e5])if(n*k<=W*.32)e=n;const passo=e*k;
+ let g='';for(let x=X(0)%passo;x<W;x+=passo)g+=`M${x.toFixed(1)} 0V${H}`;for(let y=Y(0)%passo;y<H;y+=passo)g+=`M0 ${y.toFixed(1)}H${W}`;
+ const rot=[];
+ const marc=q.sort((a,b)=>a.y-b.y).map(p=>{const x=X(p.x),y=Y(p.y),larg=p.n.length*8+18,esq=x+larg>W-6;let ty=y+5;const cx=esq?x-larg:x+14;while(rot.some(r=>Math.abs(r[1]-ty)<16&&cx<r[0]+r[2]&&r[0]<cx+larg))ty+=16;rot.push([cx,ty,larg]);
+  return `<g ${p.t==='casa'||p.t==='eu'?'':`data-a="foco" data-id="${esc(p.id)}"`}><circle cx="${x}" cy="${y}" r="22" fill="transparent"/><circle cx="${x}" cy="${y}" r="9" fill="${COR[p.t]}" stroke="#fff" stroke-width="3"/><circle cx="${x}" cy="${y}" r="11" fill="none" stroke="#32102f" stroke-width="1.5"/><text x="${esq?x-15:x+15}" y="${ty}" text-anchor="${esq?'end':'start'}">${esc(p.n)}</text></g>`}).join('');
+ el.innerHTML=`<svg class="cr" viewBox="0 0 ${W} ${H}" role="img" aria-label="Croqui com ${P.length} pontos"><path d="${g}" stroke="currentColor" stroke-opacity=".13" fill="none"/>${marc}<path d="M14 ${H-22}v6h${passo.toFixed(1)}v-6" fill="none" stroke="currentColor" stroke-width="2.5"/><text x="${20+passo}" y="${H-13}">${dist(e)}</text><path d="M${W-24} 14l8 22-8-5-8 5z" fill="currentColor"/><text x="${W-24}" y="52" text-anchor="middle">N</text></svg>`;
+}
+let lmap=null;
+function comFundo(el,P){
+ lmap?.remove();lmap=L.map(el,{attributionControl:true});lmap.attributionControl.setPrefix(false);
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(lmap);
+ L.control.scale({imperial:false}).addTo(lmap);
+ for(const p of P){const m=L.marker([p.lat,p.lon],{keyboard:false,icon:L.divIcon({className:'',iconSize:[24,24],iconAnchor:[12,12],html:`<span class="pino"><i style="background:${COR[p.t]}"></i>${p.t==='eu'?'':esc(p.n)}</span>`}),zIndexOffset:p.t==='eu'?-999:0}).addTo(lmap);if(p.t!=='casa'&&p.t!=='eu')m.on('click',()=>A.foco({dataset:{id:p.id}}))}
+ if(S.eu)L.circle([S.eu[0],S.eu[1]],{radius:S.eu[2]||10,color:COR.eu,weight:1,fillOpacity:.12}).addTo(lmap);
+ if(S.vista)lmap.setView(S.vista[0],S.vista[1]);else lmap.fitBounds(P.map(p=>[p.lat,p.lon]),{padding:[44,44],maxZoom:17});
+ lmap.on('moveend',()=>{const c=lmap.getCenter();S.vista=[[c.lat,c.lng],lmap.getZoom()]});
+}
+function mapa(){
+ const el=$('#mapa');if(!el)return;const P=pontos();
+ if(!P.length){el.innerHTML=`<div class="vz"><p>${GPS?'Instale uma isca com o GPS ligado':'Informe as coordenadas de uma isca'} e ela aparece aqui.</p></div>`;return}
+ if(self.L?.map)comFundo(el,P);else croqui(el,P);
+}
+const obs=new ResizeObserver(()=>{if($('#mapa svg.cr'))croqui($('#mapa'),pontos())});
+function vIscas(){
+ const T=Object.values(D.iscas).sort((a,b)=>b.instalada.localeCompare(a.instalada)),on=T.filter(i=>i.situacao==='instalada'),off=T.filter(i=>i.situacao!=='instalada'),cap=T.filter(i=>i.situacao==='capturou').length,E=naIsca(),fazer=tarefas();
+ const marcar=(o,t)=>tem(o)?irAte(o):`<button data-a="marcar" data-t="${t}" data-id="${o.id}">Marcar no mapa</button>`;
+ return `<div class="campo"><div class="w" style="padding-bottom:22px"><h1>Iscas</h1><p>${T.length||E.length?`${on.length} ${on.length===1?'vazia':'vazias'}, ${E.length} com enxame${T.length?`; ${cap} ${cap===1?'captura':'capturas'} em ${T.length} ${T.length===1?'instalada':'instaladas'}`:''}`:'Nenhuma isca cadastrada.'}</p><div id="mapa" class="mapa"></div></div></div>
+ <div class="w duas"><section><div class="row"><button class="p" data-a="novaIsca">Instalar isca</button>${GPS?`<button data-a="ondeEstou">Onde estou</button>`:''}</div>
+ ${E.length?`<h2 style="margin-top:24px">Com enxame</h2><ul class="lista">${E.map(c=>{const t=fazer.find(x=>x.key===`tr_${c.id}`),L={...lugar(c),id:c.id};return`<li id="p-${c.id}"><h3>${esc(c.nome)}</h3><p>${c.nome===ESP[c.esp]?.n?'':esc((ESP[c.esp]||ESP.outra).n)+' '}<i>${esc(cient(c))}</i></p><p>${esc(L.local||casa(c).modelo||'isca')}. ${t?'Passagem para a caixa: '+quandoTxt(t)+'.':''}</p><p class="s">Captura: ${desde(c)}. ${txtEntrada(L)?`Entrada: ${txtEntrada(L)}. `:''}${longe(L)}</p><div class="row" style="margin-top:8px"><button class="p" data-a="novo" data-t="transferencia" data-c="${c.id}">Passar para a caixa</button><button data-a="abrir" data-id="${c.id}">Abrir</button>${marcar(L,'colonias')}${tem(L)?`<button class="t" data-a="marcar" data-t="colonias" data-id="${c.id}">Corrigir ponto</button>`:''}</div></li>`}).join('')}</ul>`:''}
+ ${on.length?`<h2 style="margin-top:28px">Vazias</h2><ul class="lista">${on.map(i=>`<li id="p-${i.id}"><h3>${esc(i.nome)}</h3><p>${esc(i.local||'local não informado')}</p><p class="s">Instalada em ${curto(i.instalada)}, ${ha(i.instalada)}. Atrativo em ${curto(i.atrativo||i.instalada)}.${i.terceiros==='sim'?` Autorizada por ${esc(i.autor||'(em branco)')}.`:''} ${txtEntrada(i)?`Entrada: ${txtEntrada(i)}. `:''}${longe(i)}</p><div class="row" style="margin-top:8px"><button class="p" data-a="ocupou" data-id="${i.id}">Ocupou</button>${marcar(i,'iscas')}<button data-a="etiqueta" data-id="${i.id}">Etiqueta</button><button data-a="atrativo" data-id="${i.id}">Repus atrativo</button><button class="t" data-a="editIsca" data-id="${i.id}">Editar</button><button class="t" data-a="retirar" data-id="${i.id}">Retirar</button></div></li>`).join('')}</ul>`:''}</section>
+ <section><h2>Antes de instalar</h2><ul class="lista"><li><h3>Época</h3><p>De agosto a março no Sul. Para jataí no Paraná, de setembro a dezembro.</p><p class="s">Embrapa; Embrapa Florestas.</p></li><li><h3>Etiqueta que não apaga</h3><p>Nome do responsável, telefone e data de instalação.</p><p class="s">Portaria IAP 006/2019, art. 14.</p></li><li><h3>Terreno dos outros</h3><p>Fora da sua propriedade, só com autorização do responsável pelo local.</p><p class="s">Portaria IAP 006/2019, art. 14.</p></li></ul>${off.length?`<h2 style="margin-top:32px">Encerradas</h2><ul class="lista">${off.map(i=>`<li><b>${esc(i.nome)}</b>: ${i.situacao==='capturou'?`capturou em ${curto(i.fim)}, ${dias(dif(i.instalada,i.fim))} depois de instalada`:'retirada em '+curto(i.fim)}<p class="s">${esc(i.local||'')}</p>${D.colonias[i.colonia]?`<button class="t" style="padding-left:0" data-a="abrir" data-id="${i.colonia}">Abrir ${esc(nomeCol(i.colonia))}</button>`:''}</li>`).join('')}</ul>`:''}</section></div>`;
+}
+function vContar(){
+ const K=S.cont,cs=ativas();
+ if(!cs.length)return `<div class="campo"><div class="w" style="padding-bottom:22px"><h1>Contar voo</h1><p>Cadastre uma colônia para contar.</p></div></div>`;
+ if(K?.ini&&!K.fim)return `<div class="w" style="padding-top:14px"><div class="row" style="justify-content:space-between"><div><h2>${esc(nomeCol(K.col))}</h2><p class="s">${K.modo==='saida'?'Só quem sai':'Só quem entra'}. Teclas 1, 2 e 3 também contam.</p></div><div class="rel" id="rel" role="timer"></div></div><div class="tap ${K.modo==='saida'?'d2':''}">${MODO[K.modo].map((n,i)=>`<button class="k${i}" data-tap="${i}"><span>${n}</span><b id="q${i}">${K.toques.filter(t=>t[1]===i).length}</b></button>`).join('')}</div><div class="row"><button data-a="desfazToque">Desfazer último</button><button data-a="parar">Encerrar antes</button><button class="t" data-a="descartar">Descartar</button></div></div>`;
+ if(K?.fim){const d=dadosCont(),n=d.n.reduce((a,b)=>a+b,0);return `<div class="campo"><div class="w" style="padding-bottom:22px"><p>${esc(nomeCol(K.col))}, ${br(d.seg/60)} min</p><p class="rel" style="font-size:64px;margin-block:6px">${br(n/(d.seg/60))}</p><p>${K.modo==='saida'?'saídas':'retornos'} por minuto</p></div></div><div class="w" style="padding-block:20px;display:grid;gap:14px"><p>${esc(leitura(d))}.</p>${n<50&&K.modo==='retorno'?`<p class="dica">Com ${n} ${n===1?'retorno':'retornos'}, a fração com pólen é incerta demais para mostrar. Ela aparece a partir de 50.</p>`:''}<p class="s">Compare esta colônia com ela mesma, na mesma hora e temperatura. Uma contagem isolada não indica força, rainha nem fome.</p><div><p style="font-weight:600;margin-bottom:6px">Confiança na contagem</p><div class="seg">${['boa','média','ruim'].map(x=>`<button data-a="conf" data-v="${x}" aria-pressed="${K.conf===x}">${x}</button>`).join('')}</div></div><div class="row"><button class="p" data-a="salvarCont">Salvar contagem</button><button data-a="descartar">Descartar</button></div></div>`}
+ const k=K||(S.cont={col:cs[0].id,modo:'retorno',dur:5});if(!cs.some(c=>c.id===k.col))k.col=cs[0].id;
+ const seg=(f,op)=>`<div class="seg">${op.map(([v,n])=>`<button data-a="ajuste" data-f="${f}" data-v="${v}" aria-pressed="${String(k[f])===String(v)}">${esc(n)}</button>`).join('')}</div>`;
+ return `<div class="campo"><div class="w" style="padding-bottom:22px"><h1>Contar voo</h1><p>Toque na tela a cada abelha que cruza a entrada.</p></div></div><div class="w" style="padding-block:22px;display:grid;gap:20px;max-width:640px;margin-inline:auto"><div><p style="font-weight:600;margin-bottom:6px">Colônia</p>${seg('col',cs.map(c=>[c.id,c.nome]))}</div><div><p style="font-weight:600;margin-bottom:6px">O que contar</p>${seg('modo',[['retorno','Quem volta'],['saida','Quem sai']])}</div><div><p style="font-weight:600;margin-bottom:6px">Duração</p>${seg('dur',[[1,'1 min'],[3,'3 min'],[5,'5 min'],[10,'10 min']])}</div><div class="dica">Fique ao lado da entrada, fora da linha de voo. Ignore guardas pairando. Pólen é bolota opaca e granulosa; resina brilha; barro é úmido.</div><button class="p" data-a="comecar" style="min-height:58px;font-size:18px">Começar</button></div>`;
+}
+function vDados(){
+ const g=cfg(),n={};ativas().forEach(c=>n[c.esp]=(n[c.esp]||0)+1);const ano=+hoje().slice(0,4),tot=ativas().length;
+ return `<div class="campo"><div class="w" style="padding-bottom:22px"><h1>Dados</h1><p>${tot} ${tot===1?'colônia ativa':'colônias ativas'}, ${Object.keys(D.eventos).length} registros</p></div></div><div class="w" style="padding-block:6px 30px">
+ <section class="bloco"><h2>Backup e exportação</h2><p>${loja?.nuvem?'Os registros ficam guardados na sua conta do Claude, junto desta página. Baixe um backup de vez em quando mesmo assim.':'Os registros ficam só neste aparelho. Limpar os dados do navegador apaga tudo, então baixe backups.'} Se houver fotos, o backup sai em .zip, com as imagens em JPG.${g.backup?` Último backup: ${curto(g.backup)}.`:' Nenhum backup baixado ainda.'}</p><div class="row"><button class="p" data-a="backup">Baixar backup</button><button data-a="restaurar">Restaurar backup</button><button data-a="csv">Registros em CSV</button><button data-a="csvCol">Colônias em CSV</button><button data-a="csvIsca">Iscas em CSV</button><button data-a="ics">Tarefas para a agenda</button></div><p class="s">O CSV tem uma linha por registro, com ponto decimal, pronto para o R.</p></section>
+ <section class="bloco"><h2>Cadastro na Adapar</h2><p>Quantidade atual por espécie, como o cadastro pede:</p><div class="scroll"><table><thead><tr><th>Espécie</th><th>Colmeias</th></tr></thead><tbody>${Object.entries(n).map(([e,q])=>`<tr><td>${especieH(e)}</td><td>${q}</td></tr>`).join('')||'<tr><td>Nenhuma</td><td>0</td></tr>'}</tbody></table></div><p>${g.adaparAno?`Última atualização marcada: ${g.adaparAno}.`:'Nenhuma atualização marcada.'} A próxima campanha vai de 1º de maio a 30 de junho de ${hoje()>`${ano}-06-30`||g.adaparAno===ano?ano+1:ano}.</p><p class="s">O cadastro também pede finalidade, endereço e coordenadas da propriedade e seus dados pessoais. Mover ninho, melgueira ou disco de cria dentro do Paraná exige GTA. Portaria IAP 006/2019; Adapar.</p></section>
+ <section class="bloco"><h2>Seus dados</h2><dl class="fatos" style="margin:0"><div><dt>Responsável</dt><dd>${esc(g.resp||'em branco')}</dd></div><div><dt>Telefone</dt><dd>${esc(g.fone||'em branco')}</dd></div><div><dt>Coordenadas</dt><dd>${esc(g.coord||'em branco')}</dd></div></dl><div><button data-a="editCfg">Editar</button></div></section>
+ <section class="bloco"><h2>Prazos por espécie</h2><p>São pontos de partida das cartilhas. Ajuste com o que você observar.</p><div class="scroll"><table><thead><tr><th>Espécie</th><th>Revisão</th><th>Isca</th><th>Xarope</th></tr></thead><tbody>${Object.keys(ESP).filter(e=>n[e]||g.prazos?.[e]).map(e=>{const p=prazo(e);return`<tr><td><button class="t" style="padding:0;text-align:left" data-a="editPrazo" data-e="${e}">${especieH(e)}</button></td><td>${p.rev} dias</td><td>${p.iMin} a ${p.iMax} dias</td><td>${p.ml?p.ml+' ml':'sem valor'}</td></tr>`}).join('')}</tbody></table></div><p class="s">Xarope: Senar 328, para colônia forte. Nogueira-Neto recomenda no máximo uma ou duas ofertas por mês, então o app só programa alimentação se você pedir.</p></section>
+ ${Object.values(D.colonias).some(c=>!ativa(c))?`<section class="bloco"><h2>Colônias encerradas</h2><div class="row">${Object.values(D.colonias).filter(c=>!ativa(c)).map(c=>`<button data-a="abrir" data-id="${c.id}">${esc(c.nome)}</button>`).join('')}</div></section>`:''}</div>`;
+}
+const ABAS=[['hoje','Hoje','M4 11l8-7 8 7v9H4zM10 20v-6h4v6'],['contar','Contar','M12 8v5l3 2M12 21a8 8 0 100-16 8 8 0 000 16zM9 2h6'],['iscas','Iscas','M10 2h4v4l3 4v12H7V10l3-4zM7 14h10'],['dados','Dados','M5 5h14v14H5zM5 10h14M10 10v9']];
+function render(topo){
+ $('#nav').innerHTML=ABAS.map(([k,n,p])=>`<button data-a="aba" data-v="${k}" ${S.aba===k?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${n}</button>`).join('');
+ if(!S.pronto)return;
+ const c=S.aba==='hoje'&&S.id&&D.colonias[S.id];
+ $('#app').innerHTML=c?vCol(c):{hoje:vHoje,contar:vContar,iscas:vIscas,dados:vDados}[S.aba]();
+ if(S.cont?.ini&&!S.cont.fim)relogio();
+ obs.disconnect();if(S.aba==='iscas'){mapa();obs.observe($('#mapa'))}
+ hidrata();if(topo)scrollTo(0,0);
+}
+
+/* ---------- formulários ---------- */
+const sn=['sim','não'],nivel=['vazio','pouco','médio','cheio'];
+const cor={f:'cor',r:'Cor da caixa',t:'seg',o:Object.keys(CORES)};
+const FORM={
+ inspecao:()=>[{t:'dica',x:'Evite abrir abaixo de 25 °C, com chuva ou vento forte. A vista de cima basta. Senar 328.'},{f:'postura',r:'Células novas ou em construção',t:'seg',o:['sim','não','não vi']},{f:'rainha',r:'Rainha vista',t:'seg',o:['sim','não vi']},{f:'pop',r:'População',t:'seg',o:['baixa','média','alta']},{f:'mel',r:'Potes de mel',t:'seg',o:nivel},{f:'polen',r:'Potes de pólen',t:'seg',o:nivel},{f:'favos',r:'Favos de cria visíveis',t:'num'},{f:'diam',r:'Diâmetro do maior favo (cm)',t:'num'},{f:'cerume',r:'Invólucro e cerume',t:'seg',o:['maleável','ressecado','mofado']},{f:'sinais',r:'Em excesso',t:'multi',o:['umidade','lixo']},{f:'inimigos',r:'Inimigos',t:'multi',o:['forídeo','formiga','ácaro','abelha-limão','outro']},{f:'entrada',r:'Entrada',t:'seg',o:['com guardas','sem guardas']},{f:'temp',r:'Temperatura (°C)',t:'num'}],
+ alimentacao:v=>{const m=[...new Set((v.cols||[]).map(i=>prazo(D.colonias[i]?.esp).ml).filter(Boolean))];return[{f:'que',r:'O que ofereceu',t:'seg',o:['xarope','pólen','outro']},{f:'ml',r:'Volume por colônia (ml)',t:'num'},{t:'dica',x:(m.length?`Referência: ${m.join(' ou ')} ml para colônia forte; menos se estiver fraca. `:'')+'Se o objetivo for colher mel, não alimente na florada. Senar 328.'}]},
+ transferencia:v=>{const c=D.colonias[v.cols?.[0]],L=c&&lugar(c,S.folha?.edit);return[{f:'modelo',r:'Modelo da caixa',t:'txt',ph:'INPA, 12 x 12 cm'},{f:'lugar',r:'A caixa ficou',t:'seg',o:['no mesmo lugar','em outro lugar']},...(v.lugar==='em outro lugar'?[{f:'para',r:'Novo lugar',t:'txt',ob:1},{f:'coord',r:'Coordenadas da caixa',t:'gps'},{t:'muda'},{f:'gta',r:'Número da GTA',t:'txt',ph:'vazio se ficou na propriedade'}]:[]),{f:'az',r:'Entrada da caixa voltada para',t:'az',antes:L&&txtEntrada(L)},{t:'dica',x:`${v.lugar==='em outro lugar'?'':'Deixe a caixa no mesmo ponto, com a entrada na mesma posição. '}Vede as frestas com fita crepe e alimente 24 horas depois. Manual Tecnológico.${c&&foiIsca(c)&&!saiuIsca(c)?' Os dados da isca continuam guardados na ficha.':''}`}]},
+ divisao:v=>{const c=D.colonias[v.cols?.[0]],i=ult(c?.id,'inspecao'),n=eventos(c?.id,'divisao').filter(e=>dif(e.quando,hoje())<365).length,o=[['','nenhuma'],...ativas().map(x=>[x.id,x.nome])];return[(!i||i.dados.pop!=='alta')&&{t:'dica',r:1,x:'A última inspeção não registra população alta. A Embrapa recomenda dividir só colônias fortes.'},n>=3&&{t:'dica',r:1,x:`Já são ${n} divisões em 12 meses. A Embrapa indica de uma a três por ano.`},c&&!ESP[c.esp]?.mel&&{t:'dica',x:'Nesta espécie, a cria doada precisa ter célula real (realeira).'},{f:'filha',r:'Nome da colônia-filha',t:'txt',ob:1},{f:'modelo',r:'Modelo da caixa',t:'txt',ph:'INPA'},cor,{f:'campeiras',r:'Quem doou campeiras',t:'sel',o},{f:'rainha',r:'Rainha doada por',t:'sel',o:[['','ninguém: vai criar a própria'],...o.slice(1)]}].filter(Boolean)},
+ reforco:v=>[{f:'oque',r:'O que recebeu',t:'seg',o:['cria madura','campeiras','rainha'],ob:1},{f:'de',r:'De qual colônia',t:'sel',o:[['','de fora'],...ativas().filter(c=>!v.cols?.includes(c.id)).map(c=>[c.id,c.nome])]},{t:'dica',x:'Doe entre colônias da mesma espécie. Trocar caixas de lugar gera briga em jataí e Scaptotrigona. Embrapa.'}],
+ mudanca:v=>[D.colonias[v.cols?.[0]]?.quar&&{t:'dica',r:1,x:'Esta colônia está em quarentena. O Senar orienta nunca transportá-la para outro meliponário.'},{f:'para',r:'Novo lugar',t:'txt',ob:1},{f:'coord',r:'Coordenadas',t:'gps'},{t:'muda'},{f:'az',r:'Entrada voltada para',t:'az',antes:(c=>c&&txtEntrada(lugar(c,S.folha?.edit)))(D.colonias[v.cols?.[0]])},{f:'gta',r:'Número da GTA',t:'txt',ph:'vazio se ficou na propriedade'},{t:'dica',x:'Transportar ninho dentro do Paraná exige GTA, emitida pela Adapar. Portaria IAP 006/2019, art. 9º.'}].filter(Boolean),
+ colheita:()=>[{f:'produto',r:'Produto',t:'seg',o:['mel','pólen','própolis','cerume']},{f:'qtd',r:'Quantidade',t:'num'},{f:'un',r:'Unidade',t:'seg',o:['ml','g']}],
+ nota:()=>[],
+ lembrete:()=>[{f:'texto',r:'Lembrar de',t:'txt',ob:1},{f:'para',r:'Data',t:'data',ob:1}],
+ fim:()=>[{f:'causa',r:'Motivo',t:'seg',o:['morreu','fugiu','vendida ou doada','unida a outra','outro'],ob:1},{t:'dica',x:'O histórico continua guardado. Em morte súbita ou suspeita de contaminação, comunique a Adapar do município.'}]};
+const VARIAS=['alimentacao','nota'],MULTI={cols:1,sinais:1,inimigos:1};
+function campo(f,v){
+ const x=v[f.f],id='f-'+f.f;
+ if(f.t==='dica')return `<p class="dica ${f.r?'r':''}">${esc(f.x)}</p>`;
+ if(f.t==='seg'||f.t==='multi')return `<fieldset><legend>${esc(f.r)}</legend><div class="seg">${f.o.map(o=>{const[k,n]=Array.isArray(o)?o:[o,o];return`<button type="button" data-seg="${f.f}" data-m="${f.t==='multi'?1:''}" data-v="${esc(k)}" aria-pressed="${f.t==='multi'?!!x?.includes(k):x===k}">${esc(n)}</button>`}).join('')}</div></fieldset>`;
+ if(f.t==='az')return campoAz(f,v);
+ if(f.t==='muda')return `<p class="dica" id="avmuda">${esc(txtMuda(v))}</p>`;
+ if(f.t==='foto')return `<fieldset><legend>${esc(f.r)}</legend>${x?.length?`<div class="tira g" style="margin-bottom:10px">${x.map((p,i)=>`<span>${imgF(p,`Foto ${i+1}`)}<button type="button" data-a="tiraFoto" data-f="${f.f}" data-k="${esc(p.k)}" aria-label="Remover foto ${i+1}">×</button></span>`).join('')}</div>`:''}<div class="row">${TOQUE?`<button type="button" data-a="foto" data-f="${f.f}" data-cam="1" ${f.um?'data-um="1"':''}>Tirar foto</button>`:''}<button type="button" data-a="foto" data-f="${f.f}" ${f.um?'data-um="1"':''}>${f.um?'Escolher foto':'Escolher fotos'}</button></div><p class="s" id="ft-${f.f}" role="status" style="margin-top:6px"></p></fieldset>`;
+ const op=([k,n])=>`<option value="${esc(k)}" ${x===k?'selected':''}>${esc(n)}</option>`;
+ const lab=`<div><label class="l" for="${id}">${esc(f.r)}</label>`;
+ if(f.t==='gps')return lab+`<input id="f-coord" data-f="coord" value="${esc(x)}" placeholder="-26.229500, -52.671600" autocomplete="off">${GPS?`<div class="row" style="margin-top:8px"><button type="button" data-a="gps">Usar minha localização</button></div><p id="gpst" class="s" role="status" style="margin-top:6px">${v.prec?`Precisão de ± ${Math.round(v.prec)} m.`:''}</p>`:`<p class="s" style="margin-top:6px">${self.claude?.use?'Aqui dentro do Claude a página não alcança o GPS.':'O app foi aberto como arquivo, e assim o navegador não libera o GPS. Ele funciona quando o app abre por um endereço https.'} No <a href="https://www.google.com/maps" target="_blank" rel="noopener">Google Maps</a>, segure o dedo no ponto, copie as coordenadas e cole neste campo.</p>`}</div>`;
+ if(f.t==='sel')return lab+`<select id="${id}" data-f="${f.f}">${f.o.map(o=>o.g?`<optgroup label="${esc(o.g)}">${o.o.map(op).join('')}</optgroup>`:op(o)).join('')}</select></div>`;
+ if(f.t==='area')return lab+`<textarea id="${id}" data-f="${f.f}">${esc(x)}</textarea></div>`;
+ return lab+`<input id="${id}" data-f="${f.f}" ${f.t==='num'?'inputmode="decimal"':f.t==='data'?'type="date"':''} value="${esc(f.f==='quando'?x||hoje():x)}" placeholder="${esc(f.ph)}" autocomplete="off"></div>`;
+}
+/* cada folha: título, campos(v), salvar(v) */
+const FOLHA={
+ evento:F=>({tit:(F.edit?'Editar: ':'')+TIPO[F.tipo],campos:v=>[...(F.tipo==='lembrete'?[{f:'cols',r:'Colônia (opcional)',t:'multi',o:ativas().map(c=>[c.id,c.nome])}]:F.edit?[]:[{f:'cols',r:VARIAS.includes(F.tipo)?'Colônias':'Colônia',t:'multi',o:ativas().map(c=>[c.id,c.nome])}]),...FORM[F.tipo](v),COMFOTO.includes(F.tipo)&&{f:'fotos',r:'Fotos',t:'foto'},F.tipo!=='lembrete'&&{f:'quando',r:'Data',t:'data'},F.tipo!=='lembrete'&&{f:'nota',r:'Anotação',t:'area'}].filter(Boolean),salvar:salvaEvento}),
+ colonia:F=>({tit:F.edit?'Editar colônia':'Nova colônia',campos:()=>[{f:'nome',r:'Nome ou número',t:'txt',ob:1},{f:'esp',r:'Espécie',t:'sel',o:ESPECIES,ob:1},{f:'foto',r:'Foto de exibição',t:'foto',um:1},...(F.edit&&ult(F.edit,'transferencia')?[{f:'modelo',r:'Modelo da caixa',t:'txt',ph:'INPA'}]:[{f:'moradia',r:'Está em',t:'seg',o:['caixa','isca']},{f:'modelo',r:'Modelo da caixa ou da isca',t:'txt',ph:'INPA; PET 2 L'}]),cor,{f:'origem',r:'Origem',t:'seg',o:['isca','compra','divisão','resgate','doação']},{f:'inicio',r:'Captura ou chegada',t:'data',ob:1},{f:'aprox',r:'Essa data é',t:'seg',o:['exata','aproximada']},{f:'gta',r:'Número da GTA de entrada',t:'txt'},{f:'local',r:'Lugar no meliponário',t:'txt'},{f:'coord',r:'Coordenadas',t:'gps'},{f:'az',r:'Entrada voltada para',t:'az'},{f:'cada',r:'Alimentar a cada quantos dias (vazio: não programar)',t:'num'},{f:'quar',r:'Quarentena por anormalidade',t:'seg',o:sn},{f:'nota',r:'Anotação',t:'area'}],salvar:salvaCol}),
+ isca:F=>({tit:F.edit?'Editar isca':'Instalar isca',campos:()=>[{f:'nome',r:'Nome ou número',t:'txt',ob:1},{f:'coord',r:'Coordenadas',t:'gps'},{f:'local',r:'Referência do lugar',t:'txt',ph:'árvore, altura, lado do muro'},{f:'az',r:'Entrada voltada para',t:'az'},{f:'tipo',r:'Modelo',t:'txt',ph:'PET 2 L'},{f:'instalada',r:'Data de instalação',t:'data',ob:1},{f:'terceiros',r:'Fica em área de outra pessoa ou pública',t:'seg',o:sn},{f:'autor',r:'Quem autorizou e quando',t:'txt'}],salvar:salvaIsca}),
+ ocupou:F=>({tit:'Isca ocupada',campos:()=>[{t:'dica',x:'A isca vira uma colônia, e o prazo para transferir começa a contar.'},{f:'nome',r:'Nome da colônia',t:'txt',ob:1},{f:'esp',r:'Espécie',t:'sel',o:ESPECIES,ob:1},{f:'inicio',r:'Data em que ocupou',t:'data',ob:1},...(tem(D.iscas[F.id])?[]:[{f:'coord',r:'Coordenadas da isca',t:'gps'}])],salvar:salvaOcup}),
+ config:()=>({tit:'Seus dados',campos:()=>[{f:'meliponario',r:'Nome do meliponário',t:'txt'},{f:'resp',r:'Responsável',t:'txt'},{f:'fone',r:'Telefone',t:'txt'},{f:'coord',r:'Coordenadas do meliponário',t:'gps'}],salvar:async v=>{const p=ponto(v);if(typeof p==='string')return falha(p);const{prec,...o}=v;await grava('config','geral',{...cfg(),...o,coord:txtCoord(p)});S.vista=null;ok('Salvo.')}}),
+ ponto:F=>({tit:'Lugar: '+D[F.col][F.id].nome,campos:()=>[{f:'coord',r:'Coordenadas',t:'gps'},{f:'local',r:'Referência do lugar',t:'txt',ph:'árvore, altura, lado do muro'},{f:'az',r:'Entrada voltada para',t:'az'}],salvar:async v=>{const p=ponto(v);if(typeof p==='string')return falha(p);const z=leAz(v,baseCo(p));if(typeof z==='string')return falha(z);const n={local:v.local||'',...p,...z};if(F.col==='colonias')await gravaLugar(F.id,n);else await grava('iscas',F.id,{...D.iscas[F.id],...n,mod:new Date().toISOString()});S.vista=null;ok('Lugar salvo.')}}),
+ era:F=>({tit:'Quando era isca',campos:()=>[{t:'dica',x:'Corrige só o que ficou guardado da isca. O lugar atual da caixa não muda.'},{f:'modelo',r:'Modelo da isca',t:'txt',ph:'PET 2 L'},{f:'instalada',r:'Data de instalação',t:'data'},{f:'local',r:'Lugar da isca',t:'txt'},{f:'coord',r:'Coordenadas da isca',t:'gps'},{f:'az',r:'Entrada da isca voltada para',t:'az'}],salvar:async v=>{const c=D.colonias[F.id],i=D.iscas[c.isca],p=ponto(v);if(typeof p==='string')return falha(p);const z=leAz(v,baseCo(p));if(typeof z==='string')return falha(z);if(v.instalada&&v.instalada>c.inicio&&!c.aprox)return falha('A instalação precisa ser antes da captura.');const mod=new Date().toISOString(),n={local:v.local||'',...p,...z};await grava('colonias',c.id,{...c,casa:{...c.casa,modelo:v.modelo||''},instalada:v.instalada||'',...n,mod});if(i)await grava('iscas',i.id,{...i,tipo:v.modelo||'',instalada:v.instalada||i.instalada,...n,mod});S.vista=null;ok('Dados da isca salvos.')}}),
+ fotoCol:F=>({tit:'Foto de exibição',campos:()=>[{t:'dica',x:`Aparece na prateleira no lugar do desenho. Sem foto, o desenho volta.`},{f:'foto',r:D.colonias[F.id].nome,t:'foto',um:1}],salvar:async v=>{const[n]=await guardaFotos(v.foto),c=D.colonias[F.id],a=c.foto;await grava('colonias',c.id,{...c,foto:n||null,mod:new Date().toISOString()});limpaFotos([a]);ok(n?'Foto salva.':'O desenho voltou.')}}),
+ prazo:F=>({tit:'Prazos: '+especie(F.esp),campos:()=>[{f:'rev',r:'Revisar a cada (dias)',t:'num'},{f:'iMin',r:'Isca: transferir a partir de (dias)',t:'num'},{f:'iMax',r:'Isca: transferir até (dias)',t:'num'},{f:'ml',r:'Xarope por oferta (ml)',t:'num'}],salvar:async v=>{const p={};for(const k of['rev','iMin','iMax','ml']){const n=num(v[k]);if(n>0)p[k]=n}await grava('config','geral',{...cfg(),prazos:{...cfg().prazos,[F.esp]:p}});ok('Prazos atualizados.')}}),
+};
+function abreFolha(F){
+ S.folha=F;F.v||={};const f=FOLHA[F.t](F);
+ $('#folha').innerHTML=`<form novalidate><div class="topo"><h2 id="ftit">${esc(f.tit)}</h2><button type="button" data-a="fechar">Fechar</button></div><div class="corpo">${f.campos(F.v).map(c=>campo(c,F.v)).join('')}<p id="ferro" class="at" role="alert" hidden></p></div><div class="pe">${F.edit&&F.t==='evento'?'<button type="button" data-a="apagar">Apagar</button>':''}<button class="p" type="submit">Salvar</button></div></form>`;
+ if(!$('#folha').open)$('#folha').showModal();hidrata();
+}
+function redesenha(){const s=$('#folha .corpo').scrollTop;abreFolha(S.folha);$('#folha .corpo').scrollTop=s}
+const fecha=()=>{paraGps();rasc();S.folha=null;$('#folha').close()};
+const falha=m=>{const e=$('#ferro');e.textContent=m;e.hidden=false;e.scrollIntoView({block:'nearest'})};
+const NUM=['favos','diam','temp','ml','qtd'];
+async function salvaEvento(v){
+ const F=S.folha,cols=v.cols||[],q=v.quando||hoje();
+ if(!F.edit&&!cols.length&&F.tipo!=='lembrete')return falha('Escolha a colônia.');
+ if(q>hoje()&&F.tipo!=='lembrete')return falha('A data está no futuro. Use um lembrete para programar.');
+ const d={};for(const f of FORM[F.tipo](v))if(f.f){let x=v[f.f];if(NUM.includes(f.f)){if(x!==undefined&&x!==''&&num(x)===undefined)return falha(`${f.r}: use só número.`);x=num(x)}if(x!==undefined&&x!==''&&!(Array.isArray(x)&&!x.length))d[f.f]=x}
+ const cs=FORM[F.tipo](v),eu=D.colonias[F.edit?D.eventos[F.edit].colonia:cols[0]];delete d.lugar;delete d.coord;delete d.az;
+ if(cs.some(f=>f.t==='gps')){const p=ponto(v);if(typeof p==='string')return falha(p);if(p.lat!=null)Object.assign(d,p)}
+ if(cs.some(f=>f.t==='az')){const z=leAz(v,d.lat!=null?[d.lat,d.lon]:d.para||!eu?leCoord(cfg().coord):baseCo(lugar(eu,F.edit)));if(typeof z==='string')return falha(z);if(z.az)d.az=z.az;if(z.vira)d.vira=z.vira}
+ if(F.tipo==='alimentacao'&&!d.que)return falha('Diga o que ofereceu.');
+ if(F.tipo==='nota'&&!v.nota)return falha('Escreva a anotação.');
+ const fotos=await guardaFotos(v.fotos),agora=new Date().toISOString();
+ if(F.edit){const e=D.eventos[F.edit],{fotos:velhas,...base}=e;const keep={};for(const k of['sobra','feito','filha','n','seg','modo','conf','toques'])if(e.dados[k]!==undefined&&d[k]===undefined)keep[k]=e.dados[k];
+  if(e.tipo==='divisao')Object.assign(d,{filha:e.dados.filha});
+  await grava('eventos',F.edit,{...base,quando:F.tipo==='lembrete'?e.quando:q,dados:{...keep,...d},nota:v.nota||'',...(fotos.length?{fotos}:{}),mod:agora});limpaFotos(velhas);return ok('Registro atualizado.')}
+ if(F.tipo==='divisao'){
+  const m=D.colonias[cols[0]],fid=novoId(),doou={cria:m.id,campeiras:d.campeiras||'',rainha:d.rainha||''};
+  await grava('colonias',fid,{id:fid,nome:d.filha,esp:m.esp,cient:m.cient||'',casa:{tipo:'caixa',modelo:d.modelo||''},cor:d.cor||'madeira',origem:'divisão',doou,inicio:q,ordem:Object.keys(D.colonias).length,mod:agora});
+  await novoEv('divisao',m.id,q,{filha:fid},v.nota);
+  for(const k of['campeiras','rainha'])if(doou[k]&&doou[k]!==m.id)await novoEv('doacao',doou[k],q,{oque:k,para:fid});
+  return ok('Divisão registrada. As próximas tarefas já estão na lista.');
+ }
+ if(F.tipo==='reforco'&&d.de)await novoEv('doacao',d.de,q,{oque:d.oque,para:cols[0]});
+ for(const c of cols.length?cols:[''])await novoEv(F.tipo,c,q,d,v.nota,fotos);
+ ok(cols.length>1?`Registrado em ${cols.length} colônias.`:'Registrado.');
+}
+async function novoEv(tipo,colonia,quando,dados,nota,fotos=[]){const id=novoId(),a=new Date().toISOString();await grava('eventos',id,{id,tipo,colonia,quando,dados,nota:nota||'',...(fotos.length?{fotos}:{}),criado:a,mod:a});return id}
+async function salvaCol(v){
+ const F=S.folha,a=F.edit?D.colonias[F.edit]:{},id=F.edit||novoId();
+ if(v.inicio>hoje())return falha('A data de chegada está no futuro.');
+ const p=ponto(v);if(typeof p==='string')return falha(p);const z=leAz(v,baseCo(p));if(typeof z==='string')return falha(z);S.vista=null;
+ const[foto]=await guardaFotos(v.foto),tr=F.edit&&ult(F.edit,'transferencia'),L={local:v.local||'',...p,...z};
+ await grava('colonias',id,{...a,id,foto:foto||null,nome:v.nome,esp:v.esp,cient:v.esp===a.esp&&a.cient||'',casa:tr?a.casa:{tipo:v.moradia||'caixa',modelo:v.modelo||''},cor:v.cor||'madeira',origem:v.origem||'',inicio:v.inicio,aprox:v.aprox==='aproximada',gta:v.gta||'',...(F.edit?{}:L),cada:num(v.cada)||0,quar:v.quar==='sim',nota:v.nota||'',ordem:a.ordem??Object.keys(D.colonias).length,mod:new Date().toISOString()});limpaFotos([a.foto]);
+ if(tr&&(v.modelo||'')!==(tr.dados.modelo||''))await grava('eventos',tr.id,{...tr,dados:{...tr.dados,modelo:v.modelo||''},mod:new Date().toISOString()});
+ if(F.edit)await gravaLugar(id,L);ok('Colônia salva.');
+}
+async function salvaIsca(v){
+ const F=S.folha,a=F.edit?D.iscas[F.edit]:{situacao:'instalada'},id=F.edit||novoId();
+ if(v.terceiros==='sim'&&!v.autor)return falha('Informe quem autorizou. A portaria exige autorização do responsável pelo local.');
+ const p=ponto(v);if(typeof p==='string')return falha(p);const z=leAz(v,baseCo(p));if(typeof z==='string')return falha(z);S.vista=null;
+ await grava('iscas',id,{...a,id,nome:v.nome,local:v.local||'',...p,...z,tipo:v.tipo||'',instalada:v.instalada,terceiros:v.terceiros||'',autor:v.autor||'',mod:new Date().toISOString()});
+ ok('Isca salva.');if(!F.edit)etiqueta(id);
+}
+async function salvaOcup(v){
+ let i=D.iscas[S.folha.id];const id=novoId(),a=new Date().toISOString();
+ if(v.inicio<i.instalada||v.inicio>hoje())return falha('A data precisa ficar entre a instalação e hoje.');
+ if(!tem(i)){const p=ponto(v);if(typeof p==='string')return falha(p);i={...i,...p};S.vista=null}
+ await grava('colonias',id,{id,nome:v.nome,esp:v.esp,casa:{tipo:'isca',modelo:i.tipo||'isca'},cor:'madeira',origem:'isca',isca:i.id,local:i.local,lat:i.lat??null,lon:i.lon??null,prec:i.prec??null,az:i.az||null,vira:i.vira||'',inicio:v.inicio,aprox:false,ordem:Object.keys(D.colonias).length,mod:a});
+ await grava('iscas',i.id,{...i,situacao:'capturou',fim:v.inicio,colonia:id,mod:a});S.aba='hoje';S.id=id;ok('Captura registrada.');render(1);
+}
+function etiqueta(id){
+ const i=D.iscas[id],g=cfg();S.folha=null;
+ $('#folha').innerHTML=`<form><div class="topo"><h2 id="ftit">Etiqueta da isca</h2><button type="button" data-a="fechar">Fechar</button></div><div class="corpo"><p>Copie com caneta permanente ou grave na isca. A portaria exige marcação indelével.</p><div class="etq">Isca para abelhas nativas<br>Responsável: ${esc(g.resp||'____________')}<br>Telefone: ${esc(g.fone||'____________')}<br>Instalada em: ${dt(i.instalada).toLocaleDateString('pt-BR')}</div>${g.resp&&g.fone?'':'<p class="dica">Preencha nome e telefone em Dados para a etiqueta sair completa.</p>'}</div></form>`;
+ if(!$('#folha').open)$('#folha').showModal();
+}
+
+/* ---------- contagem ---------- */
+let tique=0,trava=null;
+const dadosCont=()=>{const K=S.cont;return{modo:K.modo,seg:Math.max(1,Math.round((K.fim-K.ini)/1000)),n:MODO[K.modo].map((_,i)=>K.toques.filter(t=>t[1]===i).length),conf:K.conf,toques:K.toques.map(t=>t[0]+':'+t[1]).join(' ')}};
+function relogio(){clearInterval(tique);const f=()=>{const K=S.cont;if(!K?.ini||K.fim)return clearInterval(tique);const r=K.ini+K.dur*6e4-Date.now();if(r<=0){K.fim=K.ini+K.dur*6e4;clearInterval(tique);navigator.vibrate?.([200,80,200]);trava?.release?.().catch(()=>{});return render(1)}const s=Math.ceil(r/1000),e=$('#rel');if(e)e.textContent=`${Math.floor(s/60)}:${p2(s%60)}`};f();tique=setInterval(f,250)}
+function toque(i){const K=S.cont;if(!K?.ini||K.fim||i>=MODO[K.modo].length)return;K.toques.push([Date.now()-K.ini,i]);$('#q'+i).textContent=K.toques.filter(t=>t[1]===i).length;navigator.vibrate?.(12)}
+
+/* ---------- gravação ---------- */
+const limpo=o=>JSON.parse(JSON.stringify(o));
+async function grava(c,id,o){const a=D[c][id];o=limpo(o);D[c][id]=o;try{await loja.set(c,id,o)}catch(e){if(a)D[c][id]=a;else delete D[c][id];throw e}if(!loja.nuvem)render()}
+async function apaga(c,id){delete D[c][id];await loja.del(c,id);if(!loja.nuvem)render()}
+let tt;function toast(m,desfaz){clearTimeout(tt);const t=$('#toast');t.innerHTML=`<span>${esc(m)}</span>${desfaz?'<button>Desfazer</button>':''}`;t.hidden=false;if(desfaz)t.querySelector('button').onclick=()=>{t.hidden=true;desfaz()};tt=setTimeout(()=>t.hidden=true,desfaz?8000:3500)}
+function ok(m){if(S.folha)fecha();toast(m);render()}
+const erroTxt=e=>e?.code==='quota_or_state'?'Não há espaço para mais fotos, ou o envio está indisponível agora.':e?.code==='sem_fotos'?'Não dá para enviar fotos por aqui. Abra a página no navegador, com a sua conta.':e?.name==='QuotaExceededError'?'O aparelho está sem espaço para o app.':e?.code==='quota_exceeded'?'O banco está cheio. Baixe um backup.':'Não consegui salvar. Confira a conexão e tente de novo.';
+async function baixa(nome,txt,tipo){
+ try{
+  if(self.claude?.use){if(!baixador)baixador=await claude.use('downloads');if(!baixador)return toast('Este aparelho não permite baixar por aqui. Abra a página no navegador.');await baixador.save({filename:nome,data:txt})}
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:tipo}));a.download=nome;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3)}
+  return true;
+ }catch(e){if(e?.code!=='declined')toast('Não foi possível baixar. Tente pelo navegador ou computador.');return false}
+}
+const azCsv=(o,co=baseCo(o))=>{const i=o.az&&azInfo(o.az,co);return[o.az?dir8(i.g??o.az.v):o.vira,o.az?.r==='m'?o.az.v:'',i?.g??'']};
+const csvL=(cab,L)=>[cab,...L].map(r=>r.map(x=>{x=x==null?'':Array.isArray(x)?x.join('|'):String(x);return /[",\n]/.test(x)?`"${x.replace(/"/g,'""')}"`:x}).join(',')).join('\n')+'\n';
+function csvEventos(){
+ const E=eventos().reverse(),fixo=['modo','seg','n','toques','az','vira'],ks=[...new Set(E.flatMap(e=>Object.keys(e.dados||{})))].filter(k=>!fixo.includes(k)).sort();
+ return csvL(['id','data','tipo','colonia_id','colonia','especie',...ks,'modo','segundos','n_polen','n_sem_carga','n_resina_barro','n_saida','n_saida_detrito','entrada_voltada','azimute_magnetico','azimute_geografico','n_fotos','nota'],E.map(e=>{const c=D.colonias[e.colonia]||{},d=e.dados||{},n=d.n||[],r=d.modo==='retorno',s=d.modo==='saida';return[e.id,e.quando,e.tipo,e.colonia,c.nome,c.esp,...ks.map(k=>d[k]),d.modo,d.seg,r?n[0]:'',r?n[1]:'',r?n[2]:'',s?n[0]:'',s?n[1]:'',...azCsv(d,d.lat!=null?[d.lat,d.lon]:e.colonia&&D.colonias[e.colonia]?baseCo(lugar(c)):null),e.fotos?.length||0,e.nota]}));
+}
+const csvColonias=()=>csvL(['id','nome','especie','nome_cientifico','origem','inicio','data_aproximada','moradia','modelo','local','latitude','longitude','precisao_m','entrada_voltada','azimute_magnetico','azimute_geografico','gta','mae_cria','mae_rainha','doou_campeiras','ativa','isca_nome','isca_modelo','isca_instalada','isca_local','isca_latitude','isca_longitude','isca_entrada','isca_azimute_magnetico','isca_azimute_geografico','saiu_da_isca'],Object.values(D.colonias).map(c=>{const L=lugar(c),i=D.iscas[c.isca],f=foiIsca(c);return[c.id,c.nome,(ESP[c.esp]||ESP.outra).n,cient(c),c.origem,c.inicio,!!c.aprox,casa(c).tipo,casa(c).modelo,L.local,L.lat,L.lon,L.prec,...azCsv(L),c.gta,c.doou?.cria,c.doou?.rainha,c.doou?.campeiras,ativa(c),...(f?[i?.nome,c.casa.modelo,i?.instalada||c.instalada,c.local,c.lat,c.lon,...azCsv(c),saiuIsca(c)?.quando]:Array(10).fill(''))]}));
+const csvIscas=()=>csvL(['id','nome','modelo','local','latitude','longitude','precisao_m','entrada_voltada','azimute_magnetico','azimute_geografico','instalada','ultimo_atrativo','situacao','encerrada','colonia_id','area_de_terceiros','autorizado_por'],Object.values(D.iscas).map(i=>[i.id,i.nome,i.tipo,i.local,i.lat,i.lon,i.prec,...azCsv(i),i.instalada,i.atrativo,i.situacao,i.fim,i.colonia,i.terceiros,i.autor]));
+function icsTarefas(){
+ const h=hoje(),z=s=>s.replace(/-/g,''),x=s=>String(s).replace(/([\\;,])/g,'\\$1').replace(/\n/g,'\\n'),st=new Date().toISOString().replace(/[-:]|\.\d+/g,'');
+ return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Meu meliponario//PT-BR',...tarefas().flatMap(t=>{const d=t.de<h?h:t.de;return['BEGIN:VEVENT',`UID:${t.key}@meliponario`,`DTSTAMP:${st}`,`DTSTART;VALUE=DATE:${z(d)}`,`DTEND;VALUE=DATE:${z(mais(d,1))}`,`SUMMARY:${x(t.tit+(t.col?': '+nomeCol(t.col):''))}`,`DESCRIPTION:${x(t.por)}`,'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${x(t.tit)}`,'TRIGGER:PT8H','END:VALARM','END:VEVENT']}),'END:VCALENDAR'].join('\r\n')+'\r\n';
+}
+const slug=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')||'colonia';
+function restaura(){
+ escolhe({accept:'.json,.zip,application/json,application/zip'}).then(async([arq])=>{if(!arq)return;let n=0;
+  try{
+   const pk=new Uint8Array(await arq.slice(0,2).arrayBuffer()),Z=pk[0]===80&&pk[1]===75?await abreZip(arq):null,F={};let txt;
+   if(Z){const m=Object.keys(Z).find(x=>/(^|\/)meliponario\.json$/.test(x));if(!m)throw 0;txt=new TextDecoder().decode(await Z[m]());for(const x in Z){const k=x.match(/_([a-z0-9]+)\.jpg$/);if(k)F[k[1]]=Z[x]}}else txt=await arq.text();
+   const b=JSON.parse(txt);if(b.app!=='meliponario'||!b.dados)throw 0;toast('Restaurando…');
+   const traz=async(p,tem)=>{if(!/^[a-z0-9]+$/.test(p?.k||''))return null;const ja=tem.find(x=>x.k===p.k);if(ja&&(!loja.nuvem||ja.a))return ja;if(F[p.k])return{k:p.k,a:await loja.poeFoto(p.k,new Blob([await F[p.k]()],{type:'image/jpeg'}))||''};return{k:p.k,a:/^[\w-]+$/.test(p.a||'')?p.a:''}};
+   for(const c of COL)for(const[id,o]of Object.entries(b.dados[c]||{})){const a=D[c][id];if(!/^[\w.-]+$/.test(id)||a&&(a.mod||'')>=(o.mod||''))continue;
+    const velhas=[a?.foto,...(a?.fotos||[])].filter(Boolean);
+    if(c==='colonias'&&o.foto)o.foto=await traz(o.foto,velhas);
+    if(c==='eventos'&&o.fotos){const L=[];for(const p of o.fotos){const r=await traz(p,velhas);if(r)L.push(r)}o.fotos=L}
+    await grava(c,id,o);limpaFotos(velhas);n++}
+   toast(n?`${n} itens restaurados.`:'Nada novo no backup.');render();
+  }catch(e){console.error(e);toast(e?.code||e?.name==='QuotaExceededError'?`${erroTxt(e)} ${n} itens já entraram; repita para continuar.`:'Este arquivo não é um backup válido do app.');render()}});
+}
+
+/* ---------- ações ---------- */
+const T1=k=>tarefas().find(t=>t.key===k);
+const novo=(tipo,cols=[],v={})=>abreFolha({t:'evento',tipo,v:{cols,...(tipo==='transferencia'?{lugar:'no mesmo lugar'}:{}),...v}});
+const A={
+ aba:b=>{$('#toast').hidden=true;S.aba=b.dataset.v;S.id=null;render(1)},
+ abrir:b=>{S.aba='hoje';S.id=b.dataset.id;render(1)},
+ fechar:()=>fecha(),
+ novo:b=>novo(b.dataset.t,b.dataset.c?[b.dataset.c]:[],b.dataset.t==='alimentacao'&&b.dataset.c?{que:'xarope',ml:prazo(D.colonias[b.dataset.c].esp).ml||''}:{}),
+ registrar:b=>{const c=b.dataset.c,L=['inspecao','alimentacao','transferencia','divisao','reforco','mudanca','colheita','nota','lembrete','fim'];S.folha=null;$('#folha').innerHTML=`<form><div class="topo"><h2 id="ftit">O que você fez?</h2><button type="button" data-a="fechar">Fechar</button></div><div class="corpo" style="gap:8px">${ativas().length?L.map(t=>`<button type="button" style="text-align:left" data-a="novo" data-t="${t}" ${c?`data-c="${c}"`:''}>${t==='fim'?'Encerrar colônia':TIPO[t]}</button>`).join(''):'<p>Cadastre uma colônia primeiro.</p>'}</div></form>`;if(!$('#folha').open)$('#folha').showModal()},
+ contar:b=>{S.cont={col:b.dataset.c,modo:'retorno',dur:5};S.aba='contar';S.id=null;render(1)},
+ novaCol:()=>abreFolha({t:'colonia',v:{moradia:'caixa',cor:'madeira',inicio:hoje(),aprox:'exata'}}),
+ foto:b=>pegaFotos(b.dataset),
+ tiraFoto:b=>{const{f,k}=b.dataset;S.folha.v[f]=S.folha.v[f].filter(p=>p.k!==k);redesenha()},
+ fotoCol:b=>{const c=D.colonias[b.dataset.id];abreFolha({t:'fotoCol',id:c.id,v:{foto:c.foto?[{...c.foto}]:[]}})},
+ verFoto:b=>verFotos(b.dataset.c,b.dataset.k),
+ vfAnt:()=>andaV(-1),vfProx:()=>andaV(1),vfFechar:()=>$('#ver').close(),
+ vfUsar:async()=>{const c=D.colonias[V.id],a=c.foto,p=V.L[V.i].p;await grava('colonias',c.id,{...c,foto:{k:p.k,a:p.a||''},mod:new Date().toISOString()});limpaFotos([a]);$('#ver').close();toast('Foto de exibição trocada.');render()},
+ editCol:b=>{const c=D.colonias[b.dataset.id];abreFolha({t:'colonia',edit:c.id,v:{...c,foto:c.foto?[{...c.foto}]:[],...(L=>({coord:txtCoord(L),prec:L.prec,local:L.local,az:L.az,vira:L.vira}))(lugar(c)),moradia:c.casa?.tipo,modelo:casa(c).modelo,aprox:c.aprox?'aproximada':'exata',cada:c.cada||'',quar:c.quar?'sim':'não'}})},
+ novaIsca:()=>{abreFolha({t:'isca',v:{instalada:hoje(),nome:`Isca ${Object.keys(D.iscas).length+1}`,tipo:'PET 2 L'}});if(GPS)ligaGps()},
+ gps:()=>ligaGps(),
+ bussola:()=>abreBus(),fechaBus:()=>$('#bus').close(),
+ fixaBus:()=>{const v=bus?.v;$('#bus').close();if(v==null||!S.folha)return;S.folha.v.az={v,r:'m',q:hoje()};S.folha.v.azn='';redesenha()},
+ semAz:()=>{S.folha.v.az=null;S.folha.v.vira='';redesenha()},
+ editEra:b=>{const c=D.colonias[b.dataset.id];abreFolha({t:'era',id:c.id,v:{modelo:c.casa.modelo,instalada:D.iscas[c.isca]?.instalada||c.instalada||'',local:c.local,coord:txtCoord(c),prec:c.prec,az:c.az,vira:c.vira}})},
+ marcar:b=>{const c=b.dataset.t,id=b.dataset.id,o=c==='colonias'?lugar(D[c][id]):D[c][id];abreFolha({t:'ponto',col:c,id,v:{coord:txtCoord(o),prec:o.prec,local:o.local,az:o.az,vira:o.vira}})},
+ foco:b=>{const e=$('#p-'+CSS.escape(b.dataset.id));if(!e)return D.colonias[b.dataset.id]&&A.abrir(b);e.scrollIntoView({behavior:'smooth',block:'center'});e.classList.remove('alvo');void e.offsetWidth;e.classList.add('alvo')},
+ ondeEstou:()=>{toast('Procurando você…');navigator.geolocation.getCurrentPosition(p=>{S.eu=[p.coords.latitude,p.coords.longitude,p.coords.accuracy];S.vista=null;$('#toast').hidden=true;if(S.aba==='iscas')render()},e=>toast(e.code===1?'A localização foi negada. Libere nas permissões do site.':'O GPS não respondeu. Tente em lugar aberto.'),{enableHighAccuracy:true,timeout:20000,maximumAge:5000})},
+ editIsca:b=>abreFolha({t:'isca',edit:b.dataset.id,v:{...D.iscas[b.dataset.id],coord:txtCoord(D.iscas[b.dataset.id])}}),
+ ocupou:b=>abreFolha({t:'ocupou',id:b.dataset.id,v:{inicio:hoje()}}),
+ etiqueta:b=>etiqueta(b.dataset.id),
+ atrativo:async b=>{const i=D.iscas[b.dataset.id],a={...i};await grava('iscas',i.id,{...i,atrativo:hoje(),mod:new Date().toISOString()});toast('Atrativo renovado.',()=>grava('iscas',i.id,a).then(()=>render()));render()},
+ retirar:async b=>{const i=D.iscas[b.dataset.id],a={...i};await grava('iscas',i.id,{...i,situacao:'retirada',fim:hoje(),mod:new Date().toISOString()});toast('Isca retirada.',()=>grava('iscas',i.id,a).then(()=>render()));render()},
+ editCfg:()=>abreFolha({t:'config',v:{...cfg()}}),
+ editPrazo:b=>abreFolha({t:'prazo',esp:b.dataset.e,v:{...prazo(b.dataset.e)}}),
+ evento:b=>{const e=D.eventos[b.dataset.id];if(e.tipo==='contagem'||e.tipo==='divisao'||e.tipo==='doacao'){S.folha={t:'evento',tipo:e.tipo,edit:e.id,v:{}};$('#folha').innerHTML=`<form><div class="topo"><h2 id="ftit">${TIPO[e.tipo]}</h2><button type="button" data-a="fechar">Fechar</button></div><div class="corpo"><p><b>${esc(nomeCol(e.colonia))}</b>, ${curto(e.quando)}</p><p>${esc(resumo(e))}</p>${e.dados.conf?`<p class="s">Confiança: ${esc(e.dados.conf)}</p>`:''}</div><div class="pe"><button type="button" data-a="apagar">Apagar registro</button></div></form>`;$('#folha').showModal();return}
+  abreFolha({t:'evento',tipo:e.tipo,edit:e.id,v:{...e.dados,coord:txtCoord(e.dados),lugar:e.dados.para?'em outro lugar':'no mesmo lugar',cols:e.colonia?[e.colonia]:[],quando:e.quando,nota:e.nota,fotos:(e.fotos||[]).map(p=>({...p}))}})},
+ apagar:async()=>{const id=S.folha.edit,e=D.eventos[id];fecha();await apaga('eventos',id);render();toast('Registro apagado.',()=>grava('eventos',id,e).then(()=>render()));if(e.fotos)setTimeout(()=>limpaFotos(e.fotos),9000)},
+ adiar:b=>{const k=b.dataset.k;S.folha=null;$('#folha').innerHTML=`<form><div class="topo"><h2 id="ftit">Adiar tarefa</h2><button type="button" data-a="fechar">Fechar</button></div><div class="corpo" style="gap:8px">${[[1,'Até amanhã'],[3,'3 dias'],[7,'1 semana'],[15,'15 dias'],[30,'30 dias']].map(([n,t])=>`<button type="button" style="text-align:left" data-a="adia" data-k="${k}" data-n="${n}">${t}</button>`).join('')}</div></form>`;$('#folha').showModal()},
+ adia:async b=>{const k=b.dataset.k;fecha();await grava('adiados',k,{ate:mais(hoje(),+b.dataset.n),mod:new Date().toISOString()});toast('Tarefa adiada.',()=>apaga('adiados',k).then(()=>render()));render()},
+ tarefa:async b=>{const t=T1(b.dataset.k);if(!t)return render();
+  if(t.acao==='atrativo')return A.atrativo({dataset:{id:t.isca}});
+  if(t.acao==='adapar'){await grava('config','geral',{...cfg(),adaparAno:+hoje().slice(0,4)});toast('Atualização marcada.');return render()}
+  if(t.acao==='feito'){const e=D.eventos[t.ev];await grava('eventos',e.id,{...e,dados:{...e.dados,feito:hoje()},mod:new Date().toISOString()});toast('Lembrete concluído.');return render()}
+  if(t.acao==='sobra'){S.folha=null;$('#folha').innerHTML=`<form><div class="topo"><h2 id="ftit">Sobrou xarope?</h2><button type="button" data-a="fechar">Fechar</button></div><div class="corpo"><p>Descarte a sobra antes de repor: depois de um dia o xarope pode fermentar.</p><div class="row"><button type="button" class="p" data-a="sobra" data-id="${t.ev}" data-v="não">Consumiu tudo</button><button type="button" data-a="sobra" data-id="${t.ev}" data-v="sim">Sobrou</button></div></div></form>`;return $('#folha').showModal()}
+  novo(t.acao,[t.col],t.acao==='alimentacao'?{que:'xarope',ml:prazo(D.colonias[t.col].esp).ml||''}:{})},
+ sobra:async b=>{const e=D.eventos[b.dataset.id];fecha();await grava('eventos',e.id,{...e,dados:{...e.dados,sobra:b.dataset.v},mod:new Date().toISOString()});toast(b.dataset.v==='sim'?'Anotado. Ofereça menos na próxima.':'Anotado.');render()},
+ ajuste:b=>{const f=b.dataset.f;S.cont[f]=f==='dur'?+b.dataset.v:b.dataset.v;render()},
+ comecar:()=>{$('#toast').hidden=true;Object.assign(S.cont,{ini:Date.now(),fim:0,toques:[],conf:'boa'});navigator.wakeLock?.request('screen').then(t=>trava=t).catch(()=>{});render(1)},
+ desfazToque:()=>{const t=S.cont.toques.pop();if(t)$('#q'+t[1]).textContent=S.cont.toques.filter(x=>x[1]===t[1]).length},
+ parar:()=>{S.cont.fim=Date.now();trava?.release?.().catch(()=>{});render(1)},
+ descartar:()=>{const a=S.cont;S.cont=null;trava?.release?.().catch(()=>{});render(1);toast('Contagem descartada.',()=>{S.cont={...a,fim:a.fim||Date.now()};S.aba='contar';render(1)})},
+ conf:b=>{S.cont.conf=b.dataset.v;render()},
+ salvarCont:async()=>{const K=S.cont;await novoEv('contagem',K.col,iso(new Date(K.ini)),dadosCont());S.cont=null;S.aba='hoje';S.id=K.col;toast('Contagem salva.');render(1)},
+ backup:async()=>{const h=hoje(),L=todasFotos(),js=JSON.stringify({app:'meliponario',versao:1,feito:new Date().toISOString(),dados:D},null,1);let sairam=0,Z=null;
+  if(L.length){toast(`Reunindo ${L.length} ${L.length>1?'fotos':'foto'}…`);Z=[['meliponario.json',new TextEncoder().encode(js)]];for(const x of L){const b=await Promise.resolve(loja.leFoto(x.p)).catch(()=>null);if(b)Z.push([`fotos/${[x.q||'exibicao',slug(nomeCol(x.id)),...(x.q?[x.tipo]:[]),x.p.k].join('_')}.jpg`,new Uint8Array(await b.arrayBuffer())]);else sairam++}}
+  if(!await baixa(`meliponario-${h}.${Z?'zip':'json'}`,Z?fazZip(Z):js,Z?'application/zip':'application/json'))return;
+  if(sairam)return toast(`Backup incompleto: ${sairam} ${sairam>1?'fotos ficaram':'foto ficou'} de fora. Confira a conexão e repita.`);
+  $('#toast').hidden=true;await grava('config','geral',{...cfg(),backup:h});render()},
+ restaurar:()=>restaura(),
+ csv:()=>baixa('registros.csv',csvEventos(),'text/csv'),csvCol:()=>baixa('colonias.csv',csvColonias(),'text/csv'),csvIsca:()=>baixa('iscas.csv',csvIscas(),'text/csv'),
+ ics:()=>tarefas().length?baixa('tarefas-meliponario.ics',icsTarefas(),'text/calendar'):toast('Nenhuma tarefa para exportar.'),
+};
+addEventListener('click',async ev=>{
+ const s=ev.target.closest('[data-seg]');
+ if(s){const v=S.folha.v,f=s.dataset.seg,x=s.dataset.v;
+  if(s.dataset.m){const um=f==='cols'&&!VARIAS.includes(S.folha.tipo),a=v[f]||[];v[f]=a.includes(x)?a.filter(y=>y!==x):um?[x]:[...a,x]}else v[f]=v[f]===x?undefined:x;
+  if(f==='cols'||f==='lugar')return redesenha();
+  document.querySelectorAll(`[data-seg="${f}"]`).forEach(b=>b.setAttribute('aria-pressed',s.dataset.m?v[f].includes(b.dataset.v):v[f]===b.dataset.v));return}
+ const tp=ev.target.closest('[data-tap]');if(tp){if(ev.detail===0)toque(+tp.dataset.tap);return}
+ const b=ev.target.closest('[data-a]');if(!b)return;
+ try{await A[b.dataset.a](b)}catch(e){console.error(e);toast(erroTxt(e))}
+});
+addEventListener('pointerdown',e=>{const t=e.target.closest?.('[data-tap]');if(t){e.preventDefault();toque(+t.dataset.tap)}});
+addEventListener('keydown',e=>{if(S.cont?.ini&&!S.cont.fim&&/^[123]$/.test(e.key)&&!e.repeat)toque(e.key-1)});
+$('#folha').addEventListener('input',e=>{const f=e.target.dataset.f;if(f&&S.folha){if(f==='coord'){paraGps();S.folha.v.prec=null;const t=$('#gpst');if(t)t.textContent=''}S.folha.v[f]=e.target.value;if(f==='coord')avMuda();$('#ferro').hidden=true}});
+$('#folha').addEventListener('close',()=>{paraGps();rasc();S.folha=null});
+$('#folha').addEventListener('submit',async e=>{
+ e.preventDefault();const F=S.folha;if(!F)return;const f=FOLHA[F.t](F),b=e.target.querySelector('[type=submit]');
+ for(const c of f.campos(F.v))if(c.ob&&!String(F.v[c.f]??'').trim())return falha(`Preencha: ${c.r}.`);
+ b.disabled=true;try{await f.salvar(F.v)}catch(x){console.error(x);falha(erroTxt(x))}finally{b.disabled=false}
+});
+
+/* ---------- armazenamento: conta do Claude, ou o próprio aparelho fora dele ---------- */
+const avisa=m=>{const a=$('#aviso');a.textContent=m||'';a.hidden=!m};
+async function lojaNuvem(){
+ const db=await claude.use('db');if(!db)return null;
+ const pend={},vivos={};let relPend=0;
+ const L={nuvem:1,set:(c,id,o)=>confirma(db.doc(`${c}/${id}`).set(o)),del:(c,id)=>confirma(db.doc(`${c}/${id}`).delete())};
+ const limite=(p,ms)=>Promise.race([p,new Promise((_,j)=>setTimeout(()=>j({code:'demorou'}),ms))]),arqs=async()=>await claude.use('assets')||Promise.reject({code:'sem_fotos'});
+ L.poeFoto=async(k,b)=>{const a=await limite(arqs(),20000),vai=()=>limite(a.upload(b,{type:'image/jpeg'}),90000);let r;try{r=await vai()}catch(e){if(e?.code!=='store_unavailable')throw e;await new Promise(r=>setTimeout(r,1500));r=await vai()}return r.id};
+ L.leFoto=async p=>{if(!p.a)return null;const r=await fetch('/_blob/'+p.a);return r.ok?r.blob():null};
+ L.delFoto=async p=>p.a&&(await arqs()).delete(p.a);
+ const confirma=p=>Promise.race([p,new Promise(r=>setTimeout(r,6000))]);
+ const lento=setTimeout(()=>{if(!S.pronto)$('#carga').textContent='O banco ainda não respondeu. Confira a conexão; continuo tentando.'},10000);
+ for(const c of COL)db.collection(c).onSnapshot(s=>{
+  if(!s.metadata.fromCache||s.size)vivos[c]=1;
+  D[c]=Object.fromEntries(s.docs.map(d=>[d.id,JSON.parse(JSON.stringify(d.data()))]));
+  pend[c]=s.metadata.hasPendingWrites;clearTimeout(relPend);
+  if(Object.values(pend).some(Boolean))relPend=setTimeout(()=>avisa('Há registros esperando conexão. Não feche esta página.'),5000);else avisa('');
+  if(COL.every(k=>vivos[k])&&!S.pronto){S.pronto=true;clearTimeout(lento);render();if(S.folha)abreFolha(S.folha)}else if(S.pronto&&!(S.cont?.ini&&!S.cont.fim&&S.aba==='contar'))render();
+ },e=>{avisa(S.pronto?'A conexão com seus registros caiu. Recarregue a página.':'Não consegui abrir seus registros. Recarregue a página.')});
+ return L;
+}
+async function lojaLocal(){
+ const bd=await new Promise((r,j)=>{const q=indexedDB.open('meliponario',2);q.onupgradeneeded=()=>{for(const g of['docs','fotos'])if(!q.result.objectStoreNames.contains(g))q.result.createObjectStore(g)};q.onblocked=()=>avisa('Feche as outras abas do app para terminar a atualização.');q.onsuccess=()=>{avisa('');q.result.onversionchange=()=>q.result.close();r(q.result)};q.onerror=()=>j(q.error)});
+ const tx=(m,f,g='docs')=>new Promise((r,j)=>{const t=bd.transaction(g,m),q=f(t.objectStore(g));t.oncomplete=()=>r(q.result);t.onerror=()=>j(t.error);t.onabort=()=>j(t.error)});
+ const ks=await tx('readonly',s=>s.getAllKeys()),vs=await tx('readonly',s=>s.getAll());
+ ks.forEach((k,i)=>{const[c,id]=k.split('/');if(D[c])D[c][id]=vs[i]});navigator.storage?.persist?.();
+ return{set:(c,id,o)=>tx('readwrite',s=>s.put(o,`${c}/${id}`)),del:(c,id)=>tx('readwrite',s=>s.delete(`${c}/${id}`)),poeFoto:(k,b)=>tx('readwrite',s=>s.put(b,k),'fotos').then(()=>''),leFoto:p=>tx('readonly',s=>s.get(p.k),'fotos'),delFoto:p=>tx('readwrite',s=>s.delete(p.k),'fotos')};
+}
+async function inicia(v){
+ let voltou=0;if(!v?.aba)try{v=JSON.parse(sessionStorage.getItem('rascunho'));voltou=!!v?.folha}catch(e){}rasc();
+ if(v?.aba){S.aba=v.aba;S.id=v.id;S.folha=v.folha;S.cont=v.cont}
+ render();
+ try{
+  if(self.claude?.use){claude.use('downloads').then(d=>baixador=d);loja=await lojaNuvem();if(!loja)$('#carga').textContent='Entre na sua conta do Claude para abrir seus registros.'}
+  else{loja=await lojaLocal();S.pronto=true;render();if(S.folha)abreFolha(S.folha)}
+ if(voltou&&loja)toast(v.por==='bussola'?'Permissão respondida. Toque em medir de novo.':'A página recarregou ao abrir a câmera. O que você digitou voltou; pegue a foto de novo.');
+ }catch(e){console.error(e);$('#carga')&&($('#carga').textContent='Não consegui abrir seus registros. Recarregue a página.')}
+}
+self.mel={declina,lugar,azInfo,csvIscas,fazZip,abreZip,todasFotos,reduz,URLF,ESP,especie,leCoord,metros,rumo,tarefas,poisson,wilson,mais,D,csvEventos,csvColonias,icsTarefas};
+const H=self.claude?.hot;H?.snapshot?.(estado);
+H?.ready?H.ready(inicia):inicia(H?.data);
+}
+</script>
+<script>navigator.serviceWorker?.register('sw.js')</script>
+</body>
+</html>
