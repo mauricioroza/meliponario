@@ -94,6 +94,5 @@ Divergência em aberto: o xarope padrão segue o Senar (jataí 50 ml, *Melipona*
 
 ## Pendências
 
-- Criar o repositório público `meliponario` no GitHub e ligar o Pages em `main` / `docs`
 - Sincronizar as duas versões por um segundo repositório, **privado**, com chave limitada a ele, digitada uma vez em cada aparelho. Proposto, não aprovado: confirme antes de fazer
 - Nunca testado em celular real: GPS, bússola, câmera, mapa com imagens e download dentro do app do Claude
