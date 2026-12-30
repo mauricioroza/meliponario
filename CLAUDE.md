@@ -67,6 +67,7 @@ Coleções (`COL`): `colonias`, `iscas`, `eventos`, `adiados`, `config` (documen
 - Botão que fica `disabled` perde o foco, e o teclado para de responder no diálogo
 - A cópia instalada baixa a versão nova em segundo plano, segundos depois de abrir; ela só aparece na abertura seguinte
 - Backup restaurado por uma versão antiga ainda em cache trazia os registros sem as fotos de campos novos. `restaura()` confere o arquivo de cada foto e recupera as que faltam, mesmo em registro já existente
+- O GitHub Pages manda `max-age=600`. Sem `cache:'reload'` no `addAll`, o service worker guardava a página velha no pacote novo e o aparelho ficava preso nela
 - Não preencha escolha importante sozinho: a espécie já foi gravada errada por causa de um valor padrão
 - Satélite: a chave da Esri fica em `localStorage` (`esri`), nunca no código, em `config` ou no backup, porque o repositório é público. Vale até um ano; o app volta para o mapa se ela for recusada. Imagem até o zoom 18 no Paraná; o 19 amplia o 18
 - OpenStreetMap: URL exata, atribuição visível, sem baixar áreas para uso offline

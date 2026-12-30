@@ -860,6 +860,6 @@ const H=self.claude?.hot;H?.snapshot?.(estado);
 H?.ready?H.ready(inicia):inicia(H?.data);
 }
 </script>
-<script>navigator.serviceWorker?.register('sw.js')</script>
+<script>{const w=navigator.serviceWorker,tinha=w?.controller;w?.register('sw.js');w?.addEventListener('controllerchange',()=>{if(!tinha)return;const a=document.querySelector('#aviso');a.innerHTML='Versão nova pronta. <button type="button" style="background:none;color:inherit;text-decoration:underline;font-weight:700">Atualizar</button>';a.hidden=false;a.querySelector('button').onclick=()=>location.reload()})}</script>
 </body>
 </html>
