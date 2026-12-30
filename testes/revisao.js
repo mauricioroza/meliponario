@@ -9,7 +9,7 @@ const FT=n=>__dirname+'/apoio/'+n,nuvem=process.argv[2]==='nuvem',PORTA=nuvem?87
  const b=await chromium.launch(),er=[];
  const abre=async()=>{
   const cx=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true,locale:'pt-BR',timezoneId:'America/Sao_Paulo',acceptDownloads:true});
-  await cx.route('https://**',r=>r.fulfill({contentType:'text/css',body:''}));const p=await cx.newPage();p.on('pageerror',e=>er.push(e.message));
+  await cx.route(/^https:/,r=>r.fulfill({contentType:'text/css',body:''}));const p=await cx.newPage();p.on('pageerror',e=>er.push(e.message));
   if(nuvem){
    await p.exposeFunction('guardaArq',(id,b64)=>{arq[id]=Buffer.from(b64,'base64')});await p.exposeFunction('apagaArq',id=>{const t=!!arq[id];delete arq[id];return t});
    await p.addInitScript(()=>{const docs=JSON.parse(sessionStorage.docs||'{}'),ou={},b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};

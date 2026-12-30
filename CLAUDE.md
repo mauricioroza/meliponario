@@ -26,7 +26,8 @@ Um arquivo só, `index.html`: HTML, CSS e JavaScript puro, sem framework e sem e
 | --- | --- | --- |
 | Registros | capacidade `db` | IndexedDB `meliponario` v2, gaveta `docs` |
 | Fotos | capacidade `assets`, em `/_blob/<id>` | IndexedDB, gaveta `fotos` |
-| Mapa | croqui em SVG (`croqui`) | Leaflet com OpenStreetMap (`comFundo`) |
+| Mapa | croqui em SVG (`croqui`) | Leaflet com OpenStreetMap ou satélite da Esri (`comFundo`) |
+| Satélite | link para o Google Maps (`verSat`) | World Imagery, com chave do usuário |
 | GPS | não existe: colar coordenadas | sim |
 | Bússola | capacidade `motion`, só no navegador | sim |
 | Arquivos | capacidade `downloads` | download comum |
@@ -66,6 +67,7 @@ Coleções (`COL`): `colonias`, `iscas`, `eventos`, `adiados`, `config` (documen
 - Botão que fica `disabled` perde o foco, e o teclado para de responder no diálogo
 - A cópia instalada baixa a versão nova em segundo plano, segundos depois de abrir; ela só aparece na abertura seguinte
 - Não preencha escolha importante sozinho: a espécie já foi gravada errada por causa de um valor padrão
+- Satélite: a chave da Esri fica em `localStorage` (`esri`), nunca no código, em `config` ou no backup, porque o repositório é público. Vale até um ano; o app volta para o mapa se ela for recusada. Imagem até o zoom 18 no Paraná; o 19 amplia o 18
 - OpenStreetMap: URL exata, atribuição visível, sem baixar áreas para uso offline
 
 ## Publicar
