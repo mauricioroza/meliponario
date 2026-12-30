@@ -720,7 +720,14 @@ function restaura(){
     if((c==='colonias'||c==='iscas')&&o.foto)o.foto=await traz(o.foto,velhas);
     if(c==='eventos'&&o.fotos){const L=[];for(const p of o.fotos){const r=await traz(p,velhas);if(r)L.push(r)}o.fotos=L}
     await grava(c,id,o);limpaFotos(velhas);n++}
-   toast(n?`${n} itens restaurados.`:'Nada novo no backup.');render();
+   /* registros que já estavam aqui podem ter perdido o arquivo da foto: recupera pelo código dela */
+  const achou={};let m=0;
+  for(const c of['colonias','iscas','eventos'])for(const[id,o]of Object.entries(D[c])){let muda=0;
+   const cura=async p=>{if(!p||!F[p.k])return p;if(!(p.k in achou)){achou[p.k]=null;if(!await Promise.resolve(loja.leFoto(p)).catch(()=>1)){achou[p.k]=await loja.poeFoto(p.k,new Blob([await F[p.k]()],{type:'image/jpeg'}))||'';m++}}const a=achou[p.k];if(a===null||a===(p.a||''))return p;muda=1;return{...p,a}};
+   const foto=await cura(o.foto),fotos=[];for(const p of o.fotos||[])fotos.push(await cura(p));
+   if(muda)await grava(c,id,{...o,...(o.foto?{foto}:{}),...(o.fotos?{fotos}:{})})}
+  const fr=m?`${m} ${m>1?'fotos recuperadas':'foto recuperada'}.`:'';
+  toast(n?`${n} itens restaurados.${fr&&' '+fr}`:fr||'Nada novo no backup.');render();
   }catch(e){console.error(e);toast(e?.code||e?.name==='QuotaExceededError'?`${erroTxt(e)} ${n} itens já entraram; repita para continuar.`:'Este arquivo não é um backup válido do app.');render()}});
 }
 
