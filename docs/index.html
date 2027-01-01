@@ -121,6 +121,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const p2=n=>String(n).padStart(2,'0');
 const iso=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
 const hoje=()=>iso(new Date());
+const hm=ms=>{const d=new Date(ms);return`${p2(d.getHours())}:${p2(d.getMinutes())}`};
 const dt=s=>{const[a,b,c]=s.split('-');return new Date(+a,b-1,+c)};
 const mais=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return iso(d)};
 const dif=(a,b)=>Math.round((dt(b)-dt(a))/864e5);
@@ -359,10 +360,10 @@ function resumo(e){
  if(e.tipo==='reforco')r=j([d.oque,d.de&&`de ${nomeCol(d.de)}`]);
  if(e.tipo==='mudanca')r=j([`para ${d.para}`,ent,d.gta&&`GTA ${d.gta}`]);
  if(e.tipo==='colheita')r=`${d.produto}: ${d.qtd??'?'} ${d.un||'ml'}`;
- if(e.tipo==='contagem')r=leitura(d);
+ if(e.tipo==='contagem')r=j([d.hora&&`às ${d.hora}`,leitura(d)]);
  if(e.tipo==='lembrete')r=j([d.texto,`para ${curto(d.para)}`,d.feito&&'feito']);
  if(e.tipo==='fim')r=d.causa;
- return j([r,d.temp!=null&&`${br(d.temp)} °C`,e.nota]);
+ return j([r,d.temp!=null&&`${br(d.temp)} °C`,d.umid!=null&&`${br(d.umid,0)}% de umidade`,d.vento!=null&&`vento ${br(d.vento,0)} km/h`,d.ceu,e.nota]);
 }
 
 /* ---------- fotos ----------
@@ -539,7 +540,7 @@ function vContar(){
  const K=S.cont,cs=ativas();
  if(!cs.length)return `<div class="campo"><div class="w" style="padding-bottom:22px"><h1>Contar voo</h1><p>Cadastre uma colônia para contar.</p></div></div>`;
  if(K?.ini&&!K.fim)return `<div class="w" style="padding-top:14px"><div class="row" style="justify-content:space-between"><div><h2>${esc(nomeCol(K.col))}</h2><p class="s">${K.modo==='saida'?'Só quem sai':'Só quem entra'}. Teclas 1, 2 e 3 também contam.</p></div><div class="rel" id="rel" role="timer"></div></div><div class="tap ${K.modo==='saida'?'d2':''}">${MODO[K.modo].map((n,i)=>`<button class="k${i}" data-tap="${i}"><span>${n}</span><b id="q${i}">${K.toques.filter(t=>t[1]===i).length}</b></button>`).join('')}</div><div class="row"><button data-a="desfazToque">Desfazer último</button><button data-a="parar">Encerrar antes</button><button class="t" data-a="descartar">Descartar</button></div></div>`;
- if(K?.fim){const d=dadosCont(),n=d.n.reduce((a,b)=>a+b,0);return `<div class="campo"><div class="w" style="padding-bottom:22px"><p>${esc(nomeCol(K.col))}, ${br(d.seg/60)} min</p><p class="rel" style="font-size:64px;margin-block:6px">${br(n/(d.seg/60))}</p><p>${K.modo==='saida'?'saídas':'retornos'} por minuto</p></div></div><div class="w" style="padding-block:20px;display:grid;gap:14px"><p>${esc(leitura(d))}.</p>${n<50&&K.modo==='retorno'?`<p class="dica">Com ${n} ${n===1?'retorno':'retornos'}, a fração com pólen é incerta demais para mostrar. Ela aparece a partir de 50.</p>`:''}<p class="s">Compare esta colônia com ela mesma, na mesma hora e temperatura. Uma contagem isolada não indica força, rainha nem fome.</p><div><p style="font-weight:600;margin-bottom:6px">Confiança na contagem</p><div class="seg">${['boa','média','ruim'].map(x=>`<button data-a="conf" data-v="${x}" aria-pressed="${K.conf===x}">${x}</button>`).join('')}</div></div><div class="row"><button class="p" data-a="salvarCont">Salvar contagem</button><button data-a="descartar">Descartar</button></div></div>`}
+ if(K?.fim){const d=dadosCont(),n=d.n.reduce((a,b)=>a+b,0);return `<div class="campo"><div class="w" style="padding-bottom:22px"><p>${esc(nomeCol(K.col))}, ${br(d.seg/60)} min</p><p class="rel" style="font-size:64px;margin-block:6px">${br(n/(d.seg/60))}</p><p>${K.modo==='saida'?'saídas':'retornos'} por minuto</p></div></div><div class="w" style="padding-block:20px;display:grid;gap:14px"><p>${esc(leitura(d))}.</p>${n<50&&K.modo==='retorno'?`<p class="dica">Com ${n} ${n===1?'retorno':'retornos'}, a fração com pólen é incerta demais para mostrar. Ela aparece a partir de 50.</p>`:''}<p class="s">Compare esta colônia com ela mesma, na mesma hora e temperatura. Uma contagem isolada não indica força, rainha nem fome.</p>${climaH(K)}<div><p style="font-weight:600;margin-bottom:6px">Confiança na contagem</p><div class="seg">${['boa','média','ruim'].map(x=>`<button data-a="conf" data-v="${x}" aria-pressed="${K.conf===x}">${x}</button>`).join('')}</div></div><div class="row"><button class="p" data-a="salvarCont">Salvar contagem</button><button data-a="descartar">Descartar</button></div></div>`}
  const k=K||(S.cont={col:cs[0].id,modo:'retorno',dur:5});if(!cs.some(c=>c.id===k.col))k.col=cs[0].id;
  const seg=(f,op)=>`<div class="seg">${op.map(([v,n])=>`<button data-a="ajuste" data-f="${f}" data-v="${v}" aria-pressed="${String(k[f])===String(v)}">${esc(n)}</button>`).join('')}</div>`;
  return `<div class="campo"><div class="w" style="padding-bottom:22px"><h1>Contar voo</h1><p>Toque na tela a cada abelha que cruza a entrada.</p></div></div><div class="w" style="padding-block:22px;display:grid;gap:20px;max-width:640px;margin-inline:auto"><div><p style="font-weight:600;margin-bottom:6px">Colônia</p>${seg('col',cs.map(c=>[c.id,c.nome]))}</div><div><p style="font-weight:600;margin-bottom:6px">O que contar</p>${seg('modo',[['retorno','Quem volta'],['saida','Quem sai']])}</div><div><p style="font-weight:600;margin-bottom:6px">Duração</p>${seg('dur',[[1,'1 min'],[3,'3 min'],[5,'5 min'],[10,'10 min']])}</div><div class="dica">Fique ao lado da entrada, fora da linha de voo. Ignore guardas pairando. Pólen é bolota opaca e granulosa; resina brilha; barro é úmido.</div><button class="p" data-a="comecar" style="min-height:58px;font-size:18px">Começar</button></div>`;
@@ -675,10 +676,43 @@ function etiqueta(id){
  if(!$('#folha').open)$('#folha').showModal();
 }
 
+/* ---------- clima da contagem: Open-Meteo, sem chave; só na versão instalada ---------- */
+const CLIMA=!self.claude?.use,CEUS=['céu limpo','algumas nuvens','nublado','neblina','garoa','chuva'],MED=[['temp','Temperatura (°C)',-10,50],['umid','Umidade (%)',0,100],['vento','Vento (km/h)',0,150]];
+const ceuDe=w=>w<2?CEUS[0]:w===2?CEUS[1]:w===3?CEUS[2]:w===45||w===48?CEUS[3]:w>=51&&w<58?CEUS[4]:w>=61&&w<68||w>=80&&w<83||w>=95?CEUS[5]:undefined;
+/* o ponto vai arredondado (cerca de 1 km) e o horário, em blocos de 15 min; serve também para horas passadas */
+async function leClima(co,ms){
+ const q=new Date(Math.floor(ms/9e5)*9e5).toISOString().slice(0,16),V={temp:'temperature_2m',umid:'relative_humidity_2m',vento:'wind_speed_10m',rajada:'wind_gusts_10m',chuva:'precipitation',nuvens:'cloud_cover',ceu:'weather_code'};
+ const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${co[0].toFixed(2)}&longitude=${co[1].toFixed(2)}&minutely_15=${Object.values(V)}&timezone=UTC&start_minutely_15=${q}&end_minutely_15=${q}`,{signal:AbortSignal.timeout(10000),referrerPolicy:'no-referrer'});
+ if(!r.ok)throw Error('clima '+r.status);const m=(await r.json()).minutely_15,o={};
+ for(const k in V){const x=m?.[V[k]]?.[0];if(typeof x==='number')o[k]=x}
+ if(o.temp===undefined)throw Error('clima vazio');const c=o.ceu===undefined?undefined:ceuDe(o.ceu);delete o.ceu;if(c)o.ceu=c;return o;
+}
+const coCol=id=>D.colonias[id]?baseCo(lugar(D.colonias[id])):null;
+async function buscaClima(){
+ const K=S.cont;if(!CLIMA||!K?.ini||K.cl||K.clE==='busca')return;const co=coCol(K.col);if(!co){K.clE='ponto';return mostraClima()}
+ K.clE='busca';mostraClima();try{K.cl=await leClima(co,K.ini);K.clE='ok'}catch(e){K.clE='falha'}if(S.cont===K)mostraClima();
+}
+const climaV=(K,k)=>K.man&&k in K.man?K.man[k]:K.cl?.[k]===undefined?'':k==='ceu'?K.cl[k]:String(K.cl[k]).replace('.',',');
+const climaT=K=>!CLIMA?'Nesta página o clima não vem sozinho. Anote o que puder medir.':({busca:'Buscando o clima…',ponto:'Marque as coordenadas da colônia para o clima vir sozinho.',falha:'Não consegui buscar o clima. Pode salvar: o app completa quando houver internet.'})[K.clE]||(K.cl?'Estimativa do <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0) para a região, não medida na caixa. Se tiver termômetro, corrija.':'');
+const climaH=K=>`<div id="clima" style="display:grid;gap:10px"><p style="font-weight:600">Clima no início, às ${hm(K.ini)}</p><div style="display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">${MED.map(([k,r])=>`<div><label class="l" for="c-${k}">${r}</label><input id="c-${k}" data-cl="${k}" inputmode="decimal" autocomplete="off" value="${esc(climaV(K,k))}"></div>`).join('')}</div><div class="seg" role="group" aria-label="Céu">${CEUS.map(x=>`<button data-a="ceu" data-v="${x}" aria-pressed="${climaV(K,'ceu')===x}">${x}</button>`).join('')}</div><p class="s" id="clst" role="status">${climaT(K)}</p></div>`;
+/* atualiza só os campos, para não tirar o foco de quem está digitando */
+function mostraClima(){const K=S.cont;if(!K?.fim||!$('#clima'))return;for(const[k]of MED)if(!(K.man&&k in K.man))$('#c-'+k).value=climaV(K,k);document.querySelectorAll('[data-a=ceu]').forEach(b=>b.setAttribute('aria-pressed',climaV(K,'ceu')===b.dataset.v));$('#clst').innerHTML=climaT(K)}
+/* medido: campos que a pessoa digitou; sem o campo clima, a contagem ainda espera o serviço */
+function dadosClima(K){const o={hora:hm(K.ini),...K.cl},med=[];for(const k in K.man||{}){const f=MED.find(x=>x[0]===k),v=String(K.man[k]).trim();delete o[k];if(!v)continue;if(f){const n=num(v);if(n===undefined||n<f[2]||n>f[3])return`${f[1]}: use um número de ${f[2]} a ${f[3]}.`;o[k]=n}else o[k]=v;med.push(k)}if(K.cl)o.clima='Open-Meteo';if(med.length)o.medido=med;return o}
+const faltaClima=e=>e.tipo==='contagem'&&/^\d\d:\d\d$/.test(e.dados?.hora||'')&&!e.dados.clima&&dif(e.quando,hoje())<85;
+let compl=0;async function completaClima(){
+ if(!CLIMA||compl||!loja||navigator.onLine===false)return;compl=1;let n=0;
+ try{for(const e of eventos(null,'contagem').filter(faltaClima)){const co=coCol(e.colonia);if(!co)continue;if(S.cont?.ini)break;
+  const[h,m]=e.dados.hora.split(':'),q=dt(e.quando);q.setHours(+h,+m);const cl=await leClima(co,+q),x=D.eventos[e.id];if(S.cont?.ini)break;if(!x||x.dados.clima)continue;
+  await grava('eventos',e.id,{...x,dados:{...cl,...x.dados,clima:'Open-Meteo'},mod:new Date().toISOString()});n++}}catch(e){}
+ compl=0;if(n)toast(n>1?`Clima completado em ${n} contagens.`:'Clima completado em 1 contagem.');
+}
+addEventListener('online',completaClima);
+
 /* ---------- contagem ---------- */
 let tique=0,trava=null;
 const dadosCont=()=>{const K=S.cont;return{modo:K.modo,seg:Math.max(1,Math.round((K.fim-K.ini)/1000)),n:MODO[K.modo].map((_,i)=>K.toques.filter(t=>t[1]===i).length),conf:K.conf,toques:K.toques.map(t=>t[0]+':'+t[1]).join(' ')}};
-function relogio(){clearInterval(tique);const f=()=>{const K=S.cont;if(!K?.ini||K.fim)return clearInterval(tique);const r=K.ini+K.dur*6e4-Date.now();if(r<=0){K.fim=K.ini+K.dur*6e4;clearInterval(tique);navigator.vibrate?.([200,80,200]);trava?.release?.().catch(()=>{});return render(1)}const s=Math.ceil(r/1000),e=$('#rel');if(e)e.textContent=`${Math.floor(s/60)}:${p2(s%60)}`};f();tique=setInterval(f,250)}
+function relogio(){clearInterval(tique);const f=()=>{const K=S.cont;if(!K?.ini||K.fim)return clearInterval(tique);const r=K.ini+K.dur*6e4-Date.now();if(r<=0){K.fim=K.ini+K.dur*6e4;clearInterval(tique);navigator.vibrate?.([200,80,200]);trava?.release?.().catch(()=>{});render(1);buscaClima();return}const s=Math.ceil(r/1000),e=$('#rel');if(e)e.textContent=`${Math.floor(s/60)}:${p2(s%60)}`};f();tique=setInterval(f,250)}
 function toque(i){const K=S.cont;if(!K?.ini||K.fim||i>=MODO[K.modo].length)return;K.toques.push([Date.now()-K.ini,i]);$('#q'+i).textContent=K.toques.filter(t=>t[1]===i).length;navigator.vibrate?.(12)}
 
 /* ---------- gravação ---------- */
@@ -769,7 +803,7 @@ const A={
  semEsri:()=>{pref('esri','');pref('fundo','');toast('Chave apagada deste aparelho.');render()},
  editCfg:()=>abreFolha({t:'config',v:{...cfg()}}),
  editPrazo:b=>abreFolha({t:'prazo',esp:b.dataset.e,v:{...prazo(b.dataset.e)}}),
- evento:b=>{const e=D.eventos[b.dataset.id];if(e.tipo==='contagem'||e.tipo==='divisao'||e.tipo==='doacao'){S.folha={t:'evento',tipo:e.tipo,edit:e.id,v:{}};$('#folha').innerHTML=`<form><div class="topo"><h2 id="ftit">${TIPO[e.tipo]}</h2><button type="button" data-a="fechar">Fechar</button></div><div class="corpo"><p><b>${esc(nomeCol(e.colonia))}</b>, ${curto(e.quando)}</p><p>${esc(resumo(e))}</p>${e.dados.conf?`<p class="s">Confiança: ${esc(e.dados.conf)}</p>`:''}</div><div class="pe"><button type="button" data-a="apagar">Apagar registro</button></div></form>`;$('#folha').showModal();return}
+ evento:b=>{const e=D.eventos[b.dataset.id];if(e.tipo==='contagem'||e.tipo==='divisao'||e.tipo==='doacao'){S.folha={t:'evento',tipo:e.tipo,edit:e.id,v:{}};$('#folha').innerHTML=`<form><div class="topo"><h2 id="ftit">${TIPO[e.tipo]}</h2><button type="button" data-a="fechar">Fechar</button></div><div class="corpo"><p><b>${esc(nomeCol(e.colonia))}</b>, ${curto(e.quando)}</p><p>${esc(resumo(e))}</p>${e.dados.conf?`<p class="s">Confiança: ${esc(e.dados.conf)}</p>`:''}${e.dados.clima?'<p class="s">Clima: estimativa do <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0) para a região.</p>':CLIMA&&faltaClima(e)?`<p class="s">${coCol(e.colonia)?'O clima entra quando houver internet.':'Marque as coordenadas da colônia para o clima entrar.'}</p>`:''}${e.dados.medido?.length?`<p class="s">Anotado por você: ${esc(e.dados.medido.map(k=>({temp:'temperatura',umid:'umidade',vento:'vento',ceu:'céu'})[k]||k).join(', '))}.</p>`:''}</div><div class="pe"><button type="button" data-a="apagar">Apagar registro</button></div></form>`;$('#folha').showModal();return}
   abreFolha({t:'evento',tipo:e.tipo,edit:e.id,...(e.isca?{isca:e.isca}:{}),v:{...e.dados,coord:txtCoord(e.dados),lugar:e.dados.para?'em outro lugar':'no mesmo lugar',cols:e.colonia?[e.colonia]:[],quando:e.quando,nota:e.nota,fotos:(e.fotos||[]).map(p=>({...p}))}})},
  apagar:async()=>{const id=S.folha.edit,e=D.eventos[id];fecha();await apaga('eventos',id);render();toast('Registro apagado.',()=>grava('eventos',id,e).then(()=>render()));if(e.fotos)setTimeout(()=>limpaFotos(e.fotos),9000)},
  adiar:b=>{const k=b.dataset.k;S.folha=null;$('#folha').innerHTML=`<form><div class="topo"><h2 id="ftit">Adiar tarefa</h2><button type="button" data-a="fechar">Fechar</button></div><div class="corpo" style="gap:8px">${[[1,'Até amanhã'],[3,'3 dias'],[7,'1 semana'],[15,'15 dias'],[30,'30 dias']].map(([n,t])=>`<button type="button" style="text-align:left" data-a="adia" data-k="${k}" data-n="${n}">${t}</button>`).join('')}</div></form>`;$('#folha').showModal()},
@@ -782,12 +816,13 @@ const A={
   novo(t.acao,[t.col],t.acao==='alimentacao'?{que:'xarope',ml:prazo(D.colonias[t.col].esp).ml||''}:{})},
  sobra:async b=>{const e=D.eventos[b.dataset.id];fecha();await grava('eventos',e.id,{...e,dados:{...e.dados,sobra:b.dataset.v},mod:new Date().toISOString()});toast(b.dataset.v==='sim'?'Anotado. Ofereça menos na próxima.':'Anotado.');render()},
  ajuste:b=>{const f=b.dataset.f;S.cont[f]=f==='dur'?+b.dataset.v:b.dataset.v;render()},
- comecar:()=>{$('#toast').hidden=true;Object.assign(S.cont,{ini:Date.now(),fim:0,toques:[],conf:'boa'});navigator.wakeLock?.request('screen').then(t=>trava=t).catch(()=>{});render(1)},
+ comecar:()=>{$('#toast').hidden=true;Object.assign(S.cont,{ini:Date.now(),fim:0,toques:[],conf:'boa',cl:null,clE:'',man:{}});navigator.wakeLock?.request('screen').then(t=>trava=t).catch(()=>{});render(1);buscaClima()},
  desfazToque:()=>{const t=S.cont.toques.pop();if(t)$('#q'+t[1]).textContent=S.cont.toques.filter(x=>x[1]===t[1]).length},
- parar:()=>{S.cont.fim=Date.now();trava?.release?.().catch(()=>{});render(1)},
- descartar:()=>{const a=S.cont;S.cont=null;trava?.release?.().catch(()=>{});render(1);toast('Contagem descartada.',()=>{S.cont={...a,fim:a.fim||Date.now()};S.aba='contar';render(1)})},
+ parar:()=>{S.cont.fim=Date.now();trava?.release?.().catch(()=>{});render(1);buscaClima()},
+ ceu:b=>{const K=S.cont,v=b.dataset.v;(K.man??={}).ceu=climaV(K,'ceu')===v?'':v;mostraClima()},
+ descartar:()=>{const a=S.cont;S.cont=null;trava?.release?.().catch(()=>{});render(1);toast('Contagem descartada.',()=>{S.cont={...a,fim:a.fim||Date.now(),clE:a.cl?'ok':''};S.aba='contar';render(1);buscaClima()})},
  conf:b=>{S.cont.conf=b.dataset.v;render()},
- salvarCont:async()=>{const K=S.cont;await novoEv('contagem',K.col,iso(new Date(K.ini)),dadosCont());S.cont=null;S.aba='hoje';S.id=K.col;toast('Contagem salva.');render(1)},
+ salvarCont:async()=>{const K=S.cont,cl=dadosClima(K);if(typeof cl==='string')return toast(cl);await novoEv('contagem',K.col,iso(new Date(K.ini)),{...dadosCont(),...cl});S.cont=null;S.aba='hoje';S.id=K.col;toast('Contagem salva.');render(1);completaClima()},
  backup:async()=>{const h=hoje(),L=todasFotos(),js=JSON.stringify({app:'meliponario',versao:1,feito:new Date().toISOString(),dados:D},null,1);let sairam=0,Z=null;
   if(L.length){toast(`Reunindo ${L.length} ${L.length>1?'fotos':'foto'}…`);Z=[['meliponario.json',new TextEncoder().encode(js)]];for(const x of L){const b=await Promise.resolve(loja.leFoto(x.p)).catch(()=>null);if(b)Z.push([`fotos/${[x.q||'exibicao',slug(nomeCol(x.id)),...(x.q?[x.tipo]:[]),x.p.k].join('_')}.jpg`,new Uint8Array(await b.arrayBuffer())]);else sairam++}}
   if(!await baixa(`meliponario-${h}.${Z?'zip':'json'}`,Z?fazZip(Z):js,Z?'application/zip':'application/json'))return;
@@ -809,6 +844,7 @@ addEventListener('click',async ev=>{
 });
 addEventListener('pointerdown',e=>{const t=e.target.closest?.('[data-tap]');if(t){e.preventDefault();toque(+t.dataset.tap)}});
 addEventListener('keydown',e=>{if(S.cont?.ini&&!S.cont.fim&&/^[123]$/.test(e.key)&&!e.repeat)toque(e.key-1)});
+addEventListener('input',e=>{const k=e.target.dataset?.cl;if(k&&S.cont)(S.cont.man??={})[k]=e.target.value});
 $('#folha').addEventListener('input',e=>{const f=e.target.dataset.f;if(f&&S.folha){if(f==='coord'){paraGps();S.folha.v.prec=null;const t=$('#gpst');if(t)t.textContent=''}S.folha.v[f]=e.target.value;if(f==='coord')avMuda();$('#ferro').hidden=true}});
 $('#folha').addEventListener('close',()=>{paraGps();rasc();S.folha=null});
 $('#folha').addEventListener('submit',async e=>{
@@ -851,7 +887,7 @@ async function inicia(v){
  render();
  try{
   if(self.claude?.use){claude.use('downloads').then(d=>baixador=d);loja=await lojaNuvem();if(!loja)$('#carga').textContent='Entre na sua conta do Claude para abrir seus registros.'}
-  else{loja=await lojaLocal();S.pronto=true;render();if(S.folha)abreFolha(S.folha)}
+  else{loja=await lojaLocal();S.pronto=true;render();if(S.folha)abreFolha(S.folha);completaClima()}
  if(voltou&&loja)toast(v.por==='bussola'?'Permissão respondida. Toque em medir de novo.':'A página recarregou ao abrir a câmera. O que você digitou voltou; pegue a foto de novo.');
  }catch(e){console.error(e);$('#carga')&&($('#carga').textContent='Não consegui abrir seus registros. Recarregue a página.')}
 }

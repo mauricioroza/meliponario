@@ -28,6 +28,7 @@ Um arquivo só, `index.html`: HTML, CSS e JavaScript puro, sem framework e sem e
 | Fotos | capacidade `assets`, em `/_blob/<id>` | IndexedDB, gaveta `fotos` |
 | Mapa | croqui em SVG (`croqui`) | Leaflet com OpenStreetMap ou satélite da Esri (`comFundo`) |
 | Satélite | link para o Google Maps (`verSat`) | World Imagery, com chave do usuário |
+| Clima na contagem | digitado | Open-Meteo, automático (`leClima`) |
 | GPS | não existe: colar coordenadas | sim |
 | Bússola | capacidade `motion`, só no navegador | sim |
 | Arquivos | capacidade `downloads` | download comum |
@@ -45,6 +46,7 @@ Coleções (`COL`): `colonias`, `iscas`, `eventos`, `adiados`, `config` (documen
 - Transferência e mudança levam o lugar novo em `dados` (`para`, `local`, `lat`, `lon`, `prec`, `az`, `vira`). Para corrigir o lugar atual, use `gravaLugar()`; para corrigir a isca, a folha `era`
 - Azimute: `{v: graus lidos, r: 'm' magnético | 'g' geográfico, q: data}`. O geográfico é calculado por `declina()` (WMM2025, válido até o fim de 2029). Trocar os coeficientes quando sair o WMM2030
 - Revisão de isca: evento `revisaisca` com `isca` (id) e `colonia` vazia; `dados`: `ocup`, `estado`, `achou`. `revisoes(id)` lista e `ocupada(i)` lê a última. Só `ocupou` cria a colônia. A foto inicial é `foto`, no documento da isca
+- Contagem: `hora` (HH:MM do início), `temp`, `umid`, `vento`, `rajada`, `chuva` (mm em 15 min), `nuvens` (%), `ceu`; `clima` diz a fonte e `medido` lista o que foi digitado. Sem `clima`, `completaClima()` busca depois, até 85 dias
 - Foto: `{k: código do app, a: id em assets}`. A mesma foto pode estar na revisão e na exibição: só apague o arquivo por `limpaFotos()`, que confere `usada()`
 
 ## Regras do código
@@ -70,6 +72,7 @@ Coleções (`COL`): `colonias`, `iscas`, `eventos`, `adiados`, `config` (documen
 - O GitHub Pages manda `max-age=600`. Sem `cache:'reload'` no `addAll`, o service worker guardava a página velha no pacote novo e o aparelho ficava preso nela
 - Não preencha escolha importante sozinho: a espécie já foi gravada errada por causa de um valor padrão
 - Satélite: a chave da Esri fica em `localStorage` (`esri`), nunca no código, em `config` ou no backup, porque o repositório é público. Vale até um ano; o app volta para o mapa se ela for recusada. Imagem até o zoom 18 no Paraná; o 19 amplia o 18
+- Open-Meteo: grátis só para uso não comercial, com atribuição visível (CC BY 4.0). O serviço guarda registros com coordenadas por até 90 dias, então o ponto vai com 2 casas decimais. É estimativa de modelo, não medida na caixa
 - OpenStreetMap: URL exata, atribuição visível, sem baixar áreas para uso offline
 
 ## Publicar

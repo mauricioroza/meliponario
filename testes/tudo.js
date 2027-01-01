@@ -4,6 +4,7 @@ for(const m of['local','nuvem'])fs.rmSync(path.join(__dirname,'saida',`bk-${m}.z
 const ok=/falhas: 0\s*$/,T=[
  ['geral.js',ok],['especies.js',ok],['isca.js',ok],['revisao.js local',ok],['revisao.js nuvem',ok],['fotos.js local',ok],['fotos.js nuvem',ok],['fotos.js local',ok],
  ['satelite.js',ok],
+ ['clima.js',ok],
  ['nuvem.js',/croqui: 3[\s\S]*erros: nenhum\s*$/],
  ['bussola-claude.js',/unavailable \| A bússola não chega[\s\S]*pediu \["motion"\] \| folha voltou: pinheiro torto[\s\S]*granted \| leitura: 90° magnético/],
  ['pages.js',/subpasta gps: -26\.230000, -52\.670000\n.*leaflet: true\nabre sem internet: true \| erros: \[\]\ncomo arquivo, botão gps: 0/],
