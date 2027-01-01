@@ -55,7 +55,7 @@ const FT=n=>__dirname+'/apoio/'+n,nuvem=process.argv[2]==='nuvem',PORTA=nuvem?87
  await p.click('nav >> text=Iscas');await p.click('text=Cadastrar a colônia');await p.fill('#f-nome','Jataí');await p.selectOption('#f-esp','jatai');await p.fill('#f-inicio','2026-12-18');await salva();
  eq('colônia mostra a isca',[await p.textContent('h1'),await p.locator('.ini img').count(),await p.textContent('summary')],['Jataí',1,'2 revisões anteriores']);await p.click('summary');await p.waitForTimeout(300);eq('fotos na colônia',(await abrem(p,'section .tira img')).every(Boolean),true);await p.screenshot({path:SAIDA+'r4.png',fullPage:true});
  // CSV
- const csv=await p.evaluate(()=>[mel.csvColonias(),mel.csvIscas(),mel.csvEventos()]);eq('CSV com colunas iguais',csv.map(t=>new Set(t.trim().split('\n').map(l=>l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).length)).size),[1,1,1]);eq('CSV resume a última revisão',csv[1].trim().endsWith(',3,2026-12-20,ocupada,'),true);
+ const csv=await p.evaluate(()=>[mel.csvColonias(),mel.csvIscas(),mel.csvEventos()]);eq('CSV com colunas iguais',csv.map(t=>new Set(t.trim().split('\n').map(l=>l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).length)).size),[1,1,1]);eq('CSV resume a última revisão',csv[1].trim().endsWith(',3,2026-12-20,ocupada,,,'),true);
  // backup e restauração em um aparelho limpo
  await p.click('nav >> text=Dados');const zf=SAIDA+`rev-${nuvem?'nuvem':'local'}.zip`;
  if(nuvem){await p.click('text=Baixar backup');await p.waitForFunction(()=>salvos.length);fs.writeFileSync(zf,Buffer.from((await p.evaluate(()=>salvos[0]))[1],'base64'))}else{const[d]=await Promise.all([p.waitForEvent('download'),p.click('text=Baixar backup')]);await d.saveAs(zf)}

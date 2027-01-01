@@ -175,7 +175,10 @@ let loja=null,baixador=null;
 
 const cfg=()=>D.config.geral||{};
 const prazo=e=>({...PADRAO,ml:ESP[e]?.ml,...(cfg().prazos?.[e]||{})});
-const eventos=(id,tipo)=>Object.values(D.eventos).filter(e=>(!id||e.colonia===id)&&(!tipo||e.tipo===tipo)).sort((a,b)=>b.quando.localeCompare(a.quando)||(b.criado||'').localeCompare(a.criado||''));
+/* no mesmo dia, vale a hora anotada; sem ela, a hora em que o registro foi criado, se foi no próprio dia */
+const horaE=e=>{if(e.dados?.hora)return e.dados.hora;const c=e.criado&&new Date(e.criado);return c&&iso(c)===e.quando?hm(c):''};
+const HORA=/^([01]\d|2[0-3]):[0-5]\d$/;
+const eventos=(id,tipo)=>Object.values(D.eventos).filter(e=>(!id||e.colonia===id)&&(!tipo||e.tipo===tipo)).sort((a,b)=>b.quando.localeCompare(a.quando)||horaE(b).localeCompare(horaE(a))||(b.criado||'').localeCompare(a.criado||''));
 /* revisões de uma isca, da mais nova para a mais antiga: eventos com o campo isca, sem colônia */
 const revisoes=id=>eventos().filter(e=>e.isca===id),ocupada=i=>revisoes(i.id)[0]?.dados?.ocup==='ocupada';
 const ult=(id,...t)=>eventos(id).find(e=>t.includes(e.tipo));
@@ -362,14 +365,15 @@ function resumo(e){
  if(e.tipo==='reforco')r=j([d.oque,d.de&&`de ${nomeCol(d.de)}`]);
  if(e.tipo==='mudanca')r=j([`para ${d.para}`,ent,d.gta&&`GTA ${d.gta}`]);
  if(e.tipo==='colheita')r=`${d.produto}: ${d.qtd??'?'} ${d.un||'ml'}`;
- if(e.tipo==='contagem')r=j([d.hora&&`às ${d.hora}`,leitura(d)]);
+ if(e.tipo==='contagem')r=leitura(d);
  if(e.tipo==='lembrete')r=j([d.texto,`para ${curto(d.para)}`,d.feito&&'feito']);
  if(e.tipo==='fim')r=d.causa;
- return j([r,d.temp!=null&&`${br(d.temp)} °C`,d.umid!=null&&`${br(d.umid,0)}% de umidade`,d.vento!=null&&`vento ${br(d.vento,0)} km/h${d.vento_de!=null&&d.vento!==0?` de ${dir8(d.vento_de)}`:''}`,d.ceu,e.nota]);
+ return j([d.hora&&`às ${d.hora}`,r,d.temp!=null&&`${br(d.temp)} °C`,d.umid!=null&&`${br(d.umid,0)}% de umidade`,d.vento!=null&&`vento ${br(d.vento,0)} km/h${d.vento_de!=null&&d.vento!==0?` de ${dir8(d.vento_de)}`:''}`,d.ceu,e.nota]);
 }
 
 /* ---------- fotos ----------
    Cada foto é {k: código do app, a: id do arquivo na conta do Claude}. A imagem fica fora do banco: nos arquivos da página, ou na gaveta "fotos" do aparelho.
+   Pode levar também q (quando foi tirada, hora local) e lat, lon, prec; qf e gf dizem de onde veio: foto (metadados), aparelho, voce.
    Enquanto não é salva, leva também b, a imagem já reduzida. */
 const TOQUE=matchMedia('(pointer:coarse)').matches,LADO=1600,URLF={};
 const COMFOTO=['inspecao','revisaisca','transferencia','reforco','mudanca','colheita','fim'];
@@ -381,6 +385,30 @@ function fotosDe(id){const c=D.colonias[id],i=D.iscas[id],L=(i?revisoes(id):even
 const todasFotos=()=>{const v={};for(const id of[...Object.keys(D.colonias),...Object.keys(D.iscas)])for(const x of fotosDe(id))v[x.p.k]||=x;return Object.values(v)};
 const usada=k=>[...Object.values(D.colonias),...Object.values(D.iscas)].some(c=>c.foto?.k===k)||Object.values(D.eventos).some(e=>e.fotos?.some(p=>p.k===k));
 const limpaFotos=L=>{for(const p of L||[])if(p&&!usada(p.k)){Promise.resolve(loja.delFoto(p)).catch(()=>{});if(URLF[p.k]){URL.revokeObjectURL(URLF[p.k]);delete URLF[p.k]}}};
+/* data e posição gravadas na foto. Ler antes de reduz(), que refaz a imagem e perde os metadados */
+async function leExif(arq){
+ const o={};try{
+  const u=new Uint8Array(await arq.arrayBuffer()),w=new DataView(u.buffer);let b=-1;
+  const acha=(s,de,ate)=>{for(let i=de;i<ate-14;i++)if(s.every((c,j)=>u[i+j]===c))return i;return-1};
+  if(u[0]===0xff&&u[1]===0xd8){for(let i=2;i<u.length-10&&u[i]===0xff;){const m=u[i+1],n=w.getUint16(i+2);if(m===0xda)break;if(m===0xe1&&u[i+4]===69&&u[i+5]===120&&u[i+6]===105&&u[i+7]===102){b=i+10;break}i+=2+n}}
+  else{let i=acha([69,120,105,102,0,0],0,u.length);if(i>=0)b=i+6;else if((i=acha([101,88,73,102],0,u.length))>=0)b=i+4;else if((i=acha([69,88,73,70],0,u.length))>=0)b=i+8}
+  if(b<0)return o;const le=w.getUint16(b)===0x4949;if(!le&&w.getUint16(b)!==0x4d4d)return o;
+  const ifd=p=>{const r={};if(!p)return r;const n=w.getUint16(b+p,le);for(let i=0;i<n&&i<500;i++){const e=b+p+2+i*12;r[w.getUint16(e,le)]={t:w.getUint16(e+2,le),n:w.getUint32(e+4,le),e:e+8}}return r};
+  const txt=x=>{if(!x)return'';const p=x.n>4?b+w.getUint32(x.e,le):x.e;let s='';for(let i=0;i<Math.min(x.n,40)&&u[p+i];i++)s+=String.fromCharCode(u[p+i]);return s},rac=x=>x?Array.from({length:Math.min(x.n,3)},(_,i)=>{const p=b+w.getUint32(x.e,le)+i*8;return w.getUint32(p,le)/w.getUint32(p+4,le)}):[];
+  const I=ifd(w.getUint32(b+4,le)),X=I[0x8769]?ifd(w.getUint32(I[0x8769].e,le)):{};
+  const m=(txt(X[0x9003])||txt(X[0x9004])).match(/^(\d{4}):(\d\d):(\d\d) (\d\d:\d\d)/),q=m&&`${m[1]}-${m[2]}-${m[3]}T${m[4]}`;if(q&&quandoOk(q)){o.q=q;o.qf='foto'}
+  if(I[0x8825]){const G=ifd(w.getUint32(I[0x8825].e,le)),g=(x,r)=>{const[a,c=0,d=0]=rac(G[x]);return(a+c/60+d/3600)*(/[SW]/.test(txt(G[r]))?-1:1)},a=g(2,1),c=g(4,3),e=rac(G[0x1f])[0];
+   if(Number.isFinite(a)&&Number.isFinite(c)&&(a||c)&&Math.abs(a)<=90&&Math.abs(c)<=180){o.lat=+a.toFixed(6);o.lon=+c.toFixed(6);o.gf='foto';if(e>0&&e<1e5)o.prec=Math.round(e)}}
+ }catch(e){}
+ return o;
+}
+const quandoOk=q=>/^(19|20)\d\d-\d\d-\d\dT\d\d:\d\d$/.test(q||'')&&HORA.test(q.slice(11))&&iso(dt(q.slice(0,10)))===q.slice(0,10)&&q.slice(0,10)<=mais(hoje(),1);
+/* só os campos conhecidos da foto, conferidos: serve para salvar e para restaurar backup */
+const metaF=p=>{const o={};if(quandoOk(p?.q)){o.q=p.q;if(['foto','aparelho','voce'].includes(p.qf))o.qf=p.qf}if(typeof p?.lat==='number'&&typeof p.lon==='number'&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180){o.lat=p.lat;o.lon=p.lon;if(typeof p.prec==='number')o.prec=p.prec;if(['foto','aparelho'].includes(p.gf))o.gf=p.gf}return o};
+const quandoF=p=>p.q?`${curto(p.q.slice(0,10))}, ${p.q.slice(11)}`:'';
+const fonteF=p=>[p.q?({foto:'Hora gravada na foto',aparelho:'Hora do aparelho',voce:'Hora anotada por você'})[p.qf]||'':'Esta foto não traz a hora',tem(p)?`posição ${p.gf==='aparelho'?'do GPS':'gravada na foto'}${p.prec?`, ± ${Math.round(p.prec)} m`:''}`:p.gp?'buscando a posição…':'sem posição'].filter(Boolean).join('; ')+'.';
+/* foto tirada agora: se ela não traz a posição, usa o GPS */
+const gpsFoto=p=>{p.gp=new Promise(r=>navigator.geolocation.getCurrentPosition(g=>{Object.assign(p,{lat:+g.coords.latitude.toFixed(6),lon:+g.coords.longitude.toFixed(6),prec:Math.round(g.coords.accuracy),gf:'aparelho'});r()},r,{enableHighAccuracy:true,timeout:15000,maximumAge:30000})).then(()=>{delete p.gp;const e=document.getElementById('fm-'+p.k);if(e)e.textContent=fonteF(p)})};
 async function reduz(arq){
  let im,u;
  try{im=await createImageBitmap(arq,{imageOrientation:'from-image'})}
@@ -398,7 +426,7 @@ async function pegaFotos({f,um,cam}){
  const L=await escolhe({accept:'image/*',multiple:!um&&!cam,...(cam?{capture:'environment'}:{})});rasc();
  if(!L.length||S.folha!==F)return;
  const st=$('#ft-'+f),novas=[],ruins=[];
- for(const x of um?L.slice(0,1):L){if(st)st.textContent=L.length>1?`Preparando ${novas.length+ruins.length+1} de ${L.length}…`:'Preparando a foto…';try{const b=await reduz(x),k=novoId();URLF[k]=URL.createObjectURL(b);novas.push({k,b})}catch(e){ruins.push(x.name)}}
+ for(const x of um?L.slice(0,1):L){if(st)st.textContent=L.length>1?`Preparando ${novas.length+ruins.length+1} de ${L.length}…`:'Preparando a foto…';try{const ag=new Date(),m=await leExif(x),b=await reduz(x),k=novoId(),p={k,b,...m};if(cam){if(!p.q){p.q=`${iso(ag)}T${hm(ag)}`;p.qf='aparelho'}if(!tem(p)&&GPS)gpsFoto(p)}URLF[k]=URL.createObjectURL(b);novas.push(p)}catch(e){ruins.push(x.name)}}
  if(S.folha!==F)return;
  if(novas.length)F.v[f]=um?novas:[...(F.v[f]||[]),...novas];
  redesenha();if(ruins.length)falha(`Não consegui abrir: ${ruins.join(', ')}. Use uma imagem JPG ou PNG.`);
@@ -407,15 +435,16 @@ async function guardaFotos(L=[]){
  const b=$('#folha [type=submit]'),n=L.filter(p=>p.b).length;let i=0;
  try{for(const p of L)if(p.b){if(b)b.textContent=n>1?`Salvando foto ${++i} de ${n}`:'Salvando a foto';p.a=await loja.poeFoto(p.k,p.b)||'';delete p.b}}
  finally{if(b)b.textContent='Salvar'}
- return L.map(p=>({k:p.k,a:p.a||''}));
+ const esp=L.map(p=>p.gp).filter(Boolean);if(esp.length){if(b)b.textContent='Buscando a posição';await Promise.race([Promise.all(esp),new Promise(r=>setTimeout(r,6000))]);if(b)b.textContent='Salvar'}
+ return L.map(p=>({k:p.k,a:p.a||'',...metaF(p)}));
 }
 let V=null;
 function verFotos(id,k){
  const L=fotosDe(id);V={L,i:Math.max(0,L.findIndex(x=>x.p.k===k)),id};
- $('#ver').innerHTML=`<div class="rolo">${L.map(x=>`<figure>${imgF(x.p,`${x.t} de ${nomeCol(id)}`)}</figure>`).join('')}</div><div class="leg"><p id="vleg" role="status"></p><div class="row"><button type="button" data-a="vfAnt">Anterior</button><button type="button" data-a="vfProx">Próxima</button><button type="button" data-a="vfUsar">Usar como exibição</button><button type="button" data-a="vfFechar">Fechar</button></div></div>`;
+ $('#ver').innerHTML=`<div class="rolo">${L.map(x=>`<figure>${imgF(x.p,`${x.t} de ${nomeCol(id)}`)}</figure>`).join('')}</div><div class="leg"><div><p id="vleg" role="status"></p><p class="s" id="vmeta" style="color:#c6a9c0"></p></div><div class="row"><button type="button" data-a="vfAnt">Anterior</button><button type="button" data-a="vfProx">Próxima</button><button type="button" data-a="vfUsar">Usar como exibição</button><button type="button" data-a="vfFechar">Fechar</button></div></div>`;
  $('#ver').showModal();hidrata();const r=$('.rolo');r.scrollLeft=V.i*r.clientWidth;r.onscroll=()=>{const i=Math.round(r.scrollLeft/r.clientWidth);if(i!==V.i&&V.L[i]){V.i=i;legV()}};legV();
 }
-function legV(){const x=V.L[V.i],n=V.L.length;$('#vleg').textContent=`${nomeCol(V.id)}. ${x.t}${x.q?`, ${curto(x.q)}`:''}${n>1?` (${V.i+1} de ${n})`:''}`;for(const[a,f]of[['vfAnt',V.i===0],['vfProx',V.i===n-1]]){const b=$(`[data-a=${a}]`);b.hidden=n<2;b.disabled=f}$('[data-a=vfUsar]').hidden=!D.colonias[V.id]||D.colonias[V.id].foto?.k===x.p.k}
+function legV(){const x=V.L[V.i],n=V.L.length;$('#vmeta').innerHTML=[x.p.q&&`Tirada em ${esc(quandoF(x.p))}`,tem(x.p)&&`<a style="color:inherit" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${+x.p.lat}%2C${+x.p.lon}">${esc(txtCoord(x.p))}</a>${x.p.prec?` ± ${Math.round(x.p.prec)} m`:''}`].filter(Boolean).join('<br>');$('#vleg').textContent=`${nomeCol(V.id)}. ${x.t}${x.q?`, ${curto(x.q)}`:''}${n>1?` (${V.i+1} de ${n})`:''}`;for(const[a,f]of[['vfAnt',V.i===0],['vfProx',V.i===n-1]]){const b=$(`[data-a=${a}]`);b.hidden=n<2;b.disabled=f}$('[data-a=vfUsar]').hidden=!D.colonias[V.id]||D.colonias[V.id].foto?.k===x.p.k}
 const andaV=d=>{const i=V.i+d;if(!V.L[i])return;V.i=i;const r=$('.rolo');r.scrollTo({left:i*r.clientWidth});legV()};
 addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d&&$('#ver').open){e.preventDefault();andaV(d)}});
 
@@ -530,7 +559,7 @@ const obs=new ResizeObserver(()=>{if($('#mapa svg.cr'))croqui($('#mapa'),pontos(
 function vIscas(){
  const T=Object.values(D.iscas).sort((a,b)=>b.instalada.localeCompare(a.instalada)),on=T.filter(i=>i.situacao==='instalada'),off=T.filter(i=>i.situacao!=='instalada'),cap=T.filter(i=>i.situacao==='capturou').length,E=naIsca(),fazer=tarefas(),cheias=on.filter(ocupada),vazias=on.filter(i=>!ocupada(i));
  const marcar=(o,t)=>tem(o)?irAte(o)+verSat(o):`<button data-a="marcar" data-t="${t}" data-id="${o.id}">Marcar no mapa</button>`;
- const cartao=i=>`<li id="p-${i.id}"><h3>${esc(i.nome)}</h3><p>${esc(i.local||'local não informado')}</p><p class="s">Instalada em ${curto(i.instalada)}, ${ha(i.instalada)}. Atrativo em ${curto(i.atrativo||i.instalada)}.${i.terceiros==='sim'?` Autorizada por ${esc(i.autor||'(em branco)')}.`:''} ${txtEntrada(i)?`Entrada: ${txtEntrada(i)}. `:''}${longe(i)}</p><div class="row" style="margin-top:8px"><button class="p" data-a="ocupou" data-id="${i.id}">${ocupada(i)?'Cadastrar a colônia':'Ocupou'}</button><button data-a="revIsca" data-id="${i.id}">Revisar</button>${marcar(i,'iscas')}<button data-a="etiqueta" data-id="${i.id}">Etiqueta</button><button data-a="atrativo" data-id="${i.id}">Repus atrativo</button><button class="t" data-a="editIsca" data-id="${i.id}">Editar</button><button class="t" data-a="retirar" data-id="${i.id}">Retirar</button></div>${histIsca(i)}</li>`;
+ const cartao=i=>`<li id="p-${i.id}"><h3>${esc(i.nome)}</h3><p>${esc(i.local||'local não informado')}</p><p class="s">Instalada em ${curto(i.instalada)}${i.hora?` às ${esc(i.hora)}`:''}, ${ha(i.instalada)}. Atrativo em ${curto(i.atrativo||i.instalada)}.${i.terceiros==='sim'?` Autorizada por ${esc(i.autor||'(em branco)')}.`:''} ${txtEntrada(i)?`Entrada: ${txtEntrada(i)}. `:''}${longe(i)}</p><div class="row" style="margin-top:8px"><button class="p" data-a="ocupou" data-id="${i.id}">${ocupada(i)?'Cadastrar a colônia':'Ocupou'}</button><button data-a="revIsca" data-id="${i.id}">Revisar</button>${marcar(i,'iscas')}<button data-a="etiqueta" data-id="${i.id}">Etiqueta</button><button data-a="atrativo" data-id="${i.id}">Repus atrativo</button><button class="t" data-a="editIsca" data-id="${i.id}">Editar</button><button class="t" data-a="retirar" data-id="${i.id}">Retirar</button></div>${histIsca(i)}</li>`;
  return `<div class="campo"><div class="w" style="padding-bottom:22px"><h1>Iscas</h1><p>${T.length||E.length?`${vazias.length} ${vazias.length===1?'vazia':'vazias'}, ${cheias.length?`${cheias.length} por cadastrar, `:''}${E.length} com enxame${T.length?`; ${cap} ${cap===1?'captura':'capturas'} em ${T.length} ${T.length===1?'instalada':'instaladas'}`:''}`:'Nenhuma isca cadastrada.'}</p><div id="mapa" class="mapa"></div>${self.L?.map&&pontos().length?`<div class="seg fundo" role="group" aria-label="Fundo do mapa">${[['','Mapa'],['satelite','Satélite']].map(([v,n])=>`<button data-a="fundo" data-v="${v}" aria-pressed="${noSat()===!!v}">${n}</button>`).join('')}</div>`:''}</div></div>
  <div class="w duas"><section><div class="row"><button class="p" data-a="novaIsca">Instalar isca</button>${GPS?`<button data-a="ondeEstou">Onde estou</button>`:''}</div>
  ${E.length?`<h2 style="margin-top:24px">Com enxame</h2><ul class="lista">${E.map(c=>{const t=fazer.find(x=>x.key===`tr_${c.id}`),L={...lugar(c),id:c.id};return`<li id="p-${c.id}"><h3>${esc(c.nome)}</h3><p>${c.nome===ESP[c.esp]?.n?'':esc((ESP[c.esp]||ESP.outra).n)+' '}<i>${esc(cient(c))}</i></p><p>${esc(L.local||casa(c).modelo||'isca')}. ${t?'Passagem para a caixa: '+quandoTxt(t)+'.':''}</p><p class="s">Captura: ${desde(c)}. ${txtEntrada(L)?`Entrada: ${txtEntrada(L)}. `:''}${longe(L)}</p><div class="row" style="margin-top:8px"><button class="p" data-a="novo" data-t="transferencia" data-c="${c.id}">Passar para a caixa</button><button data-a="abrir" data-id="${c.id}">Abrir</button>${marcar(L,'colonias')}${tem(L)?`<button class="t" data-a="marcar" data-t="colonias" data-id="${c.id}">Corrigir ponto</button>`:''}</div></li>`}).join('')}</ul>`:''}
@@ -591,19 +620,20 @@ function campo(f,v){
  if(f.t==='seg'||f.t==='multi')return `<fieldset><legend>${esc(f.r)}</legend><div class="seg">${f.o.map(o=>{const[k,n]=Array.isArray(o)?o:[o,o];return`<button type="button" data-seg="${f.f}" data-m="${f.t==='multi'?1:''}" data-v="${esc(k)}" aria-pressed="${f.t==='multi'?!!x?.includes(k):x===k}">${esc(n)}</button>`}).join('')}</div></fieldset>`;
  if(f.t==='az')return campoAz(f,v);
  if(f.t==='muda')return `<p class="dica" id="avmuda">${esc(txtMuda(v))}</p>`;
- if(f.t==='foto')return `<fieldset><legend>${esc(f.r)}</legend>${x?.length?`<div class="tira g" style="margin-bottom:10px">${x.map((p,i)=>`<span>${imgF(p,`Foto ${i+1}`)}<button type="button" data-a="tiraFoto" data-f="${f.f}" data-k="${esc(p.k)}" aria-label="Remover foto ${i+1}">×</button></span>`).join('')}</div>`:''}<div class="row">${TOQUE?`<button type="button" data-a="foto" data-f="${f.f}" data-cam="1" ${f.um?'data-um="1"':''}>Tirar foto</button>`:''}<button type="button" data-a="foto" data-f="${f.f}" ${f.um?'data-um="1"':''}>${f.um?'Escolher foto':'Escolher fotos'}</button></div><p class="s" id="ft-${f.f}" role="status" style="margin-top:6px"></p></fieldset>`;
+ if(f.t==='foto')return `<fieldset><legend>${esc(f.r)}</legend>${x?.length?`<div class="tira g" style="margin-bottom:10px">${x.map((p,i)=>`<span>${imgF(p,`Foto ${i+1}`)}<button type="button" data-a="tiraFoto" data-f="${f.f}" data-k="${esc(p.k)}" aria-label="Remover foto ${i+1}">×</button></span>`).join('')}</div>${x.map((p,i)=>`<div style="margin-bottom:10px"><label class="l" for="fq-${esc(p.k)}">${f.um?'Foto':`Foto ${i+1}`}: tirada em</label><input type="datetime-local" id="fq-${esc(p.k)}" data-fq="${esc(p.k)}" data-ff="${f.f}" value="${esc(p.q)}"><p class="s" id="fm-${esc(p.k)}" style="margin-top:4px">${esc(fonteF(p))}</p></div>`).join('')}`:''}<div class="row">${TOQUE?`<button type="button" data-a="foto" data-f="${f.f}" data-cam="1" ${f.um?'data-um="1"':''}>Tirar foto</button>`:''}<button type="button" data-a="foto" data-f="${f.f}" ${f.um?'data-um="1"':''}>${f.um?'Escolher foto':'Escolher fotos'}</button></div><p class="s" id="ft-${f.f}" role="status" style="margin-top:6px"></p></fieldset>`;
  const op=([k,n])=>`<option value="${esc(k)}" ${x===k?'selected':''}>${esc(n)}</option>`;
  const lab=`<div><label class="l" for="${id}">${esc(f.r)}</label>`;
  if(f.t==='gps')return lab+`<input id="f-coord" data-f="coord" value="${esc(x)}" placeholder="-26.229500, -52.671600" autocomplete="off">${GPS?`<div class="row" style="margin-top:8px"><button type="button" data-a="gps">Usar minha localização</button></div><p id="gpst" class="s" role="status" style="margin-top:6px">${v.prec?`Precisão de ± ${Math.round(v.prec)} m.`:''}</p>`:`<p class="s" style="margin-top:6px">${self.claude?.use?'Aqui dentro do Claude a página não alcança o GPS.':'O app foi aberto como arquivo, e assim o navegador não libera o GPS. Ele funciona quando o app abre por um endereço https.'} No <a href="https://www.google.com/maps" target="_blank" rel="noopener">Google Maps</a>, segure o dedo no ponto, copie as coordenadas e cole neste campo.</p>`}</div>`;
  if(f.t==='sel')return lab+`<select id="${id}" data-f="${f.f}">${f.o.map(o=>o.g?`<optgroup label="${esc(o.g)}">${o.o.map(op).join('')}</optgroup>`:op(o)).join('')}</select></div>`;
  if(f.t==='area')return lab+`<textarea id="${id}" data-f="${f.f}">${esc(x)}</textarea></div>`;
+ if(f.h){const F=S.folha;F.h0??=hm(Date.now());const d=x||hoje(),h=v.hora??(!F.edit&&d===hoje()?F.h0:'');return`<div style="display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:10px">${lab}<input id="${id}" data-f="${f.f}" type="date" value="${esc(d)}"></div><div><label class="l" for="f-hora">Hora</label><input id="f-hora" data-f="hora" type="time" value="${esc(h)}"></div></div>`}
  return lab+`<input id="${id}" data-f="${f.f}" ${f.t==='num'?'inputmode="decimal"':f.t==='data'?'type="date"':''} value="${esc(f.f==='quando'?x||hoje():x)}" placeholder="${esc(f.ph)}" autocomplete="off"></div>`;
 }
 /* cada folha: título, campos(v), salvar(v) */
 const FOLHA={
- evento:F=>({tit:(F.edit?'Editar: ':'')+TIPO[F.tipo]+(F.isca&&D.iscas[F.isca]?`: ${D.iscas[F.isca].nome}`:''),campos:v=>[...(F.tipo==='lembrete'?[{f:'cols',r:'Colônia (opcional)',t:'multi',o:ativas().map(c=>[c.id,c.nome])}]:F.edit||F.isca?[]:[{f:'cols',r:VARIAS.includes(F.tipo)?'Colônias':'Colônia',t:'multi',o:ativas().map(c=>[c.id,c.nome])}]),...FORM[F.tipo](v),COMFOTO.includes(F.tipo)&&{f:'fotos',r:'Fotos',t:'foto'},F.tipo!=='lembrete'&&{f:'quando',r:'Data',t:'data'},F.tipo!=='lembrete'&&{f:'nota',r:'Anotação',t:'area'}].filter(Boolean),salvar:salvaEvento}),
+ evento:F=>({tit:(F.edit?'Editar: ':'')+TIPO[F.tipo]+(F.isca&&D.iscas[F.isca]?`: ${D.iscas[F.isca].nome}`:''),campos:v=>[...(F.tipo==='lembrete'?[{f:'cols',r:'Colônia (opcional)',t:'multi',o:ativas().map(c=>[c.id,c.nome])}]:F.edit||F.isca?[]:[{f:'cols',r:VARIAS.includes(F.tipo)?'Colônias':'Colônia',t:'multi',o:ativas().map(c=>[c.id,c.nome])}]),...FORM[F.tipo](v),COMFOTO.includes(F.tipo)&&{f:'fotos',r:'Fotos',t:'foto'},F.tipo!=='lembrete'&&{f:'quando',r:'Data',t:'data',h:1},F.tipo!=='lembrete'&&{f:'nota',r:'Anotação',t:'area'}].filter(Boolean),salvar:salvaEvento}),
  colonia:F=>({tit:F.edit?'Editar colônia':'Nova colônia',campos:()=>[{f:'nome',r:'Nome ou número',t:'txt',ob:1},{f:'esp',r:'Espécie',t:'sel',o:ESPECIES,ob:1},{f:'foto',r:'Foto de exibição',t:'foto',um:1},...(F.edit&&ult(F.edit,'transferencia')?[{f:'modelo',r:'Modelo da caixa',t:'txt',ph:'INPA'}]:[{f:'moradia',r:'Está em',t:'seg',o:['caixa','isca']},{f:'modelo',r:'Modelo da caixa ou da isca',t:'txt',ph:'INPA; PET 2 L'}]),cor,{f:'origem',r:'Origem',t:'seg',o:['isca','compra','divisão','resgate','doação']},{f:'inicio',r:'Captura ou chegada',t:'data',ob:1},{f:'aprox',r:'Essa data é',t:'seg',o:['exata','aproximada']},{f:'gta',r:'Número da GTA de entrada',t:'txt'},{f:'local',r:'Lugar no meliponário',t:'txt'},{f:'coord',r:'Coordenadas',t:'gps'},{f:'az',r:'Entrada voltada para',t:'az'},{f:'cada',r:'Alimentar a cada quantos dias (vazio: não programar)',t:'num'},{f:'quar',r:'Quarentena por anormalidade',t:'seg',o:sn},{f:'nota',r:'Anotação',t:'area'}],salvar:salvaCol}),
- isca:F=>({tit:F.edit?'Editar isca':'Instalar isca',campos:()=>[{f:'nome',r:'Nome ou número',t:'txt',ob:1},{f:'coord',r:'Coordenadas',t:'gps'},{f:'local',r:'Referência do lugar',t:'txt',ph:'árvore, altura, lado do muro'},{f:'az',r:'Entrada voltada para',t:'az'},{f:'tipo',r:'Modelo',t:'txt',ph:'PET 2 L'},{f:'instalada',r:'Data de instalação',t:'data',ob:1},{f:'foto',r:'Foto inicial',t:'foto',um:1},{f:'terceiros',r:'Fica em área de outra pessoa ou pública',t:'seg',o:sn},{f:'autor',r:'Quem autorizou e quando',t:'txt'}],salvar:salvaIsca}),
+ isca:F=>({tit:F.edit?'Editar isca':'Instalar isca',campos:()=>[{f:'nome',r:'Nome ou número',t:'txt',ob:1},{f:'coord',r:'Coordenadas',t:'gps'},{f:'local',r:'Referência do lugar',t:'txt',ph:'árvore, altura, lado do muro'},{f:'az',r:'Entrada voltada para',t:'az'},{f:'tipo',r:'Modelo',t:'txt',ph:'PET 2 L'},{f:'instalada',r:'Data de instalação',t:'data',ob:1,h:1},{f:'foto',r:'Foto inicial',t:'foto',um:1},{f:'terceiros',r:'Fica em área de outra pessoa ou pública',t:'seg',o:sn},{f:'autor',r:'Quem autorizou e quando',t:'txt'}],salvar:salvaIsca}),
  ocupou:F=>({tit:'Isca ocupada',campos:()=>[...(F.rev?[{t:'dica',x:'Revisão salva. Se quiser cadastrar a colônia depois, toque em Fechar.'}]:[]),{t:'dica',x:'A isca vira uma colônia, e o prazo para transferir começa a contar.'},{f:'nome',r:'Nome da colônia',t:'txt',ob:1},{f:'esp',r:'Espécie',t:'sel',o:ESPECIES,ob:1},{f:'inicio',r:'Data em que ocupou',t:'data',ob:1},...(tem(D.iscas[F.id])?[]:[{f:'coord',r:'Coordenadas da isca',t:'gps'}])],salvar:salvaOcup}),
  config:()=>({tit:'Seus dados',campos:()=>[{f:'meliponario',r:'Nome do meliponário',t:'txt'},{f:'resp',r:'Responsável',t:'txt'},{f:'fone',r:'Telefone',t:'txt'},{f:'coord',r:'Coordenadas do meliponário',t:'gps'}],salvar:async v=>{const p=ponto(v);if(typeof p==='string')return falha(p);const{prec,...o}=v;await grava('config','geral',{...cfg(),...o,coord:txtCoord(p)});S.vista=null;ok('Salvo.')}}),
  esri:()=>({tit:'Chave do satélite',campos:()=>[{t:'dica',x:'Crie a chave em location.arcgis.com, com a permissão Basemap styles service, e cole aqui. Ela fica só neste aparelho.'},{f:'chave',r:'Chave da Esri',t:'txt',ob:1}],salvar:async v=>{const k=v.chave.replace(/\s+/g,''),r=await chaveOk(k);if(r===false)return falha('A Esri recusou esta chave. Confira se copiou inteira e se marcou a permissão.');if(r===null)return falha('Não consegui conferir a chave. Veja a conexão e tente de novo.');pref('esri',k);pref('fundo','satelite');ok('Satélite ligado.')}}),
@@ -620,6 +650,8 @@ function abreFolha(F){
 function redesenha(){const s=$('#folha .corpo').scrollTop;abreFolha(S.folha);$('#folha .corpo').scrollTop=s}
 const fecha=()=>{paraGps();rasc();S.folha=null;$('#folha').close()};
 const falha=m=>{const e=$('#ferro');e.textContent=m;e.hidden=false;e.scrollIntoView({block:'nearest'})};
+/* hora do formulário: a de agora só vale para hoje e enquanto ninguém mexeu; devolve {hora} ou a mensagem de erro */
+function horaF(v,q){const F=S.folha,h=v.hora??(!F.edit&&q===hoje()?F.h0:'');if(!h)return{};if(!HORA.test(h))return'Confira a hora.';return q===hoje()&&h>hm(Date.now())?'A hora está no futuro.':{hora:h}}
 const NUM=['favos','diam','temp','ml','qtd'];
 async function salvaEvento(v){
  const F=S.folha,cols=v.cols||[],q=v.quando||hoje();
@@ -627,7 +659,8 @@ async function salvaEvento(v){
  if(!F.edit&&!cols.length&&!is&&F.tipo!=='lembrete')return falha('Escolha a colônia.');
  if(q>hoje()&&F.tipo!=='lembrete')return falha('A data está no futuro. Use um lembrete para programar.');
  if(is&&q<is.instalada)return falha('A revisão não pode ser antes da instalação.');
- const d={};for(const f of FORM[F.tipo](v))if(f.f){let x=v[f.f];if(NUM.includes(f.f)){if(x!==undefined&&x!==''&&num(x)===undefined)return falha(`${f.r}: use só número.`);x=num(x)}if(x!==undefined&&x!==''&&!(Array.isArray(x)&&!x.length))d[f.f]=x}
+ const H=F.tipo==='lembrete'?{}:horaF(v,q);if(typeof H==='string')return falha(H);
+ const d={...H};for(const f of FORM[F.tipo](v))if(f.f){let x=v[f.f];if(NUM.includes(f.f)){if(x!==undefined&&x!==''&&num(x)===undefined)return falha(`${f.r}: use só número.`);x=num(x)}if(x!==undefined&&x!==''&&!(Array.isArray(x)&&!x.length))d[f.f]=x}
  const cs=FORM[F.tipo](v),eu=D.colonias[F.edit?D.eventos[F.edit].colonia:cols[0]];delete d.lugar;delete d.coord;delete d.az;
  if(cs.some(f=>f.t==='gps')){const p=ponto(v);if(typeof p==='string')return falha(p);if(p.lat!=null)Object.assign(d,p)}
  if(cs.some(f=>f.t==='az')){const z=leAz(v,d.lat!=null?[d.lat,d.lon]:d.para||!eu?leCoord(cfg().coord):baseCo(lugar(eu,F.edit)));if(typeof z==='string')return falha(z);if(z.az)d.az=z.az;if(z.vira)d.vira=z.vira}
@@ -640,11 +673,11 @@ async function salvaEvento(v){
  if(F.tipo==='divisao'){
   const m=D.colonias[cols[0]],fid=novoId(),doou={cria:m.id,campeiras:d.campeiras||'',rainha:d.rainha||''};
   await grava('colonias',fid,{id:fid,nome:d.filha,esp:m.esp,cient:m.cient||'',casa:{tipo:'caixa',modelo:d.modelo||''},cor:d.cor||'madeira',origem:'divisão',doou,inicio:q,ordem:Object.keys(D.colonias).length,mod:agora});
-  await novoEv('divisao',m.id,q,{filha:fid},v.nota);
-  for(const k of['campeiras','rainha'])if(doou[k]&&doou[k]!==m.id)await novoEv('doacao',doou[k],q,{oque:k,para:fid});
+  await novoEv('divisao',m.id,q,{filha:fid,...H},v.nota);
+  for(const k of['campeiras','rainha'])if(doou[k]&&doou[k]!==m.id)await novoEv('doacao',doou[k],q,{oque:k,para:fid,...H});
   return ok('Divisão registrada. As próximas tarefas já estão na lista.');
  }
- if(F.tipo==='reforco'&&d.de)await novoEv('doacao',d.de,q,{oque:d.oque,para:cols[0]});
+ if(F.tipo==='reforco'&&d.de)await novoEv('doacao',d.de,q,{oque:d.oque,para:cols[0],...H});
  for(const c of cols.length?cols:[''])await novoEv(F.tipo,c,q,d,v.nota,fotos,is?{isca:is.id}:{});
  if(is&&d.ocup==='ocupada'&&ocupada(is)){render();return abreFolha({t:'ocupou',id:is.id,rev:1,v:{inicio:q}})}
  ok(cols.length>1?`Registrado em ${cols.length} colônias.`:'Registrado.');
@@ -662,8 +695,8 @@ async function salvaCol(v){
 async function salvaIsca(v){
  const F=S.folha,a=F.edit?D.iscas[F.edit]:{situacao:'instalada'},id=F.edit||novoId();
  if(v.terceiros==='sim'&&!v.autor)return falha('Informe quem autorizou. A portaria exige autorização do responsável pelo local.');
- const p=ponto(v);if(typeof p==='string')return falha(p);const z=leAz(v,baseCo(p));if(typeof z==='string')return falha(z);S.vista=null;const[foto]=await guardaFotos(v.foto);
- await grava('iscas',id,{...a,id,foto:foto||null,nome:v.nome,local:v.local||'',...p,...z,tipo:v.tipo||'',instalada:v.instalada,terceiros:v.terceiros||'',autor:v.autor||'',mod:new Date().toISOString()});
+ const p=ponto(v);if(typeof p==='string')return falha(p);const z=leAz(v,baseCo(p));if(typeof z==='string')return falha(z);const H=horaF(v,v.instalada);if(typeof H==='string')return falha(H);S.vista=null;const[foto]=await guardaFotos(v.foto);
+ await grava('iscas',id,{...a,hora:H.hora||'',id,foto:foto||null,nome:v.nome,local:v.local||'',...p,...z,tipo:v.tipo||'',instalada:v.instalada,terceiros:v.terceiros||'',autor:v.autor||'',mod:new Date().toISOString()});
  limpaFotos([a.foto]);ok('Isca salva.');if(!F.edit)etiqueta(id);
 }
 async function salvaOcup(v){
@@ -763,7 +796,7 @@ function csvEventos(){
  return csvL(['id','data','tipo','colonia_id','colonia','especie','isca_id','isca',...ks,'modo','segundos','n_polen','n_sem_carga','n_resina_barro','n_saida','n_saida_detrito','entrada_voltada','azimute_magnetico','azimute_geografico','n_fotos','nota'],E.map(e=>{const c=D.colonias[e.colonia]||{},d=e.dados||{},n=d.n||[],r=d.modo==='retorno',s=d.modo==='saida';return[e.id,e.quando,e.tipo,e.colonia,c.nome,c.esp,e.isca,D.iscas[e.isca]?.nome,...ks.map(k=>d[k]),d.modo,d.seg,r?n[0]:'',r?n[1]:'',r?n[2]:'',s?n[0]:'',s?n[1]:'',...azCsv(d,d.lat!=null?[d.lat,d.lon]:e.colonia&&D.colonias[e.colonia]?baseCo(lugar(c)):null),e.fotos?.length||0,e.nota]}));
 }
 const csvColonias=()=>csvL(['id','nome','especie','nome_cientifico','origem','inicio','data_aproximada','moradia','modelo','local','latitude','longitude','precisao_m','entrada_voltada','azimute_magnetico','azimute_geografico','gta','mae_cria','mae_rainha','doou_campeiras','ativa','isca_nome','isca_modelo','isca_instalada','isca_local','isca_latitude','isca_longitude','isca_entrada','isca_azimute_magnetico','isca_azimute_geografico','saiu_da_isca'],Object.values(D.colonias).map(c=>{const L=lugar(c),i=D.iscas[c.isca],f=foiIsca(c);return[c.id,c.nome,(ESP[c.esp]||ESP.outra).n,cient(c),c.origem,c.inicio,!!c.aprox,casa(c).tipo,casa(c).modelo,L.local,L.lat,L.lon,L.prec,...azCsv(L),c.gta,c.doou?.cria,c.doou?.rainha,c.doou?.campeiras,ativa(c),...(f?[i?.nome,c.casa.modelo,i?.instalada||c.instalada,c.local,c.lat,c.lon,...azCsv(c),saiuIsca(c)?.quando]:Array(10).fill(''))]}));
-const csvIscas=()=>csvL(['id','nome','modelo','local','latitude','longitude','precisao_m','entrada_voltada','azimute_magnetico','azimute_geografico','instalada','ultimo_atrativo','situacao','encerrada','colonia_id','area_de_terceiros','autorizado_por','n_revisoes','ultima_revisao','ultima_ocupacao','ultimo_estado'],Object.values(D.iscas).map(i=>[i.id,i.nome,i.tipo,i.local,i.lat,i.lon,i.prec,...azCsv(i),i.instalada,i.atrativo,i.situacao,i.fim,i.colonia,i.terceiros,i.autor,...(R=>[R.length,R[0]?.quando,R[0]?.dados.ocup,R[0]?.dados.estado])(revisoes(i.id))]));
+const csvIscas=()=>csvL(['id','nome','modelo','local','latitude','longitude','precisao_m','entrada_voltada','azimute_magnetico','azimute_geografico','instalada','ultimo_atrativo','situacao','encerrada','colonia_id','area_de_terceiros','autorizado_por','n_revisoes','ultima_revisao','ultima_ocupacao','ultimo_estado','instalada_hora','atrativo_hora'],Object.values(D.iscas).map(i=>[i.id,i.nome,i.tipo,i.local,i.lat,i.lon,i.prec,...azCsv(i),i.instalada,i.atrativo,i.situacao,i.fim,i.colonia,i.terceiros,i.autor,...(R=>[R.length,R[0]?.quando,R[0]?.dados.ocup,R[0]?.dados.estado])(revisoes(i.id)),i.hora,i.atrativoH]));
 function icsTarefas(){
  const h=hoje(),z=s=>s.replace(/-/g,''),x=s=>String(s).replace(/([\\;,])/g,'\\$1').replace(/\n/g,'\\n'),st=new Date().toISOString().replace(/[-:]|\.\d+/g,'');
  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Meu meliponario//PT-BR',...tarefas().flatMap(t=>{const d=t.de<h?h:t.de;return['BEGIN:VEVENT',`UID:${t.key}@meliponario`,`DTSTAMP:${st}`,`DTSTART;VALUE=DATE:${z(d)}`,`DTEND;VALUE=DATE:${z(mais(d,1))}`,`SUMMARY:${x(t.tit+(t.col?': '+nomeCol(t.col):''))}`,`DESCRIPTION:${x(t.por)}`,'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${x(t.tit)}`,'TRIGGER:PT8H','END:VALARM','END:VEVENT']}),'END:VCALENDAR'].join('\r\n')+'\r\n';
@@ -775,7 +808,7 @@ function restaura(){
    const pk=new Uint8Array(await arq.slice(0,2).arrayBuffer()),Z=pk[0]===80&&pk[1]===75?await abreZip(arq):null,F={};let txt;
    if(Z){const m=Object.keys(Z).find(x=>/(^|\/)meliponario\.json$/.test(x));if(!m)throw 0;txt=new TextDecoder().decode(await Z[m]());for(const x in Z){const k=x.match(/_([a-z0-9]+)\.jpg$/);if(k)F[k[1]]=Z[x]}}else txt=await arq.text();
    const b=JSON.parse(txt);if(b.app!=='meliponario'||!b.dados)throw 0;toast('Restaurando…');
-   const traz=async(p,tem)=>{if(!/^[a-z0-9]+$/.test(p?.k||''))return null;const ja=tem.find(x=>x.k===p.k);if(ja&&(!loja.nuvem||ja.a))return ja;if(F[p.k])return{k:p.k,a:await loja.poeFoto(p.k,new Blob([await F[p.k]()],{type:'image/jpeg'}))||''};return{k:p.k,a:/^[\w-]+$/.test(p.a||'')?p.a:''}};
+   const traz=async(p,tem)=>{if(!/^[a-z0-9]+$/.test(p?.k||''))return null;const ja=tem.find(x=>x.k===p.k);const M=metaF(p);if(ja&&(!loja.nuvem||ja.a))return{k:p.k,a:ja.a||'',...M};if(F[p.k])return{...M,k:p.k,a:await loja.poeFoto(p.k,new Blob([await F[p.k]()],{type:'image/jpeg'}))||''};return{...M,k:p.k,a:/^[\w-]+$/.test(p.a||'')?p.a:''}};
    for(const c of COL)for(const[id,o]of Object.entries(b.dados[c]||{})){const a=D[c][id];if(!/^[\w.-]+$/.test(id)||a&&(a.mod||'')>=(o.mod||''))continue;
     const velhas=[a?.foto,...(a?.fotos||[])].filter(Boolean);
     if((c==='colonias'||c==='iscas')&&o.foto)o.foto=await traz(o.foto,velhas);
@@ -808,7 +841,7 @@ const A={
  fotoCol:b=>{const c=D.colonias[b.dataset.id];abreFolha({t:'fotoCol',id:c.id,v:{foto:c.foto?[{...c.foto}]:[]}})},
  verFoto:b=>verFotos(b.dataset.c,b.dataset.k),
  vfAnt:()=>andaV(-1),vfProx:()=>andaV(1),vfFechar:()=>$('#ver').close(),
- vfUsar:async()=>{const c=D.colonias[V.id],a=c.foto,p=V.L[V.i].p;await grava('colonias',c.id,{...c,foto:{k:p.k,a:p.a||''},mod:new Date().toISOString()});limpaFotos([a]);$('#ver').close();toast('Foto de exibição trocada.');render()},
+ vfUsar:async()=>{const c=D.colonias[V.id],a=c.foto,p=V.L[V.i].p;await grava('colonias',c.id,{...c,foto:{k:p.k,a:p.a||'',...metaF(p)},mod:new Date().toISOString()});limpaFotos([a]);$('#ver').close();toast('Foto de exibição trocada.');render()},
  editCol:b=>{const c=D.colonias[b.dataset.id];abreFolha({t:'colonia',edit:c.id,v:{...c,foto:c.foto?[{...c.foto}]:[],...(L=>({coord:txtCoord(L),prec:L.prec,local:L.local,az:L.az,vira:L.vira}))(lugar(c)),moradia:c.casa?.tipo,modelo:casa(c).modelo,aprox:c.aprox?'aproximada':'exata',cada:c.cada||'',quar:c.quar?'sim':'não'}})},
  novaIsca:()=>{abreFolha({t:'isca',v:{instalada:hoje(),nome:`Isca ${Object.keys(D.iscas).length+1}`,tipo:'PET 2 L'}});if(GPS)ligaGps()},
  gps:()=>ligaGps(),
@@ -823,7 +856,7 @@ const A={
  editIsca:b=>abreFolha({t:'isca',edit:b.dataset.id,v:{...D.iscas[b.dataset.id],foto:D.iscas[b.dataset.id].foto?[{...D.iscas[b.dataset.id].foto}]:[],coord:txtCoord(D.iscas[b.dataset.id])}}),
  ocupou:b=>abreFolha({t:'ocupou',id:b.dataset.id,v:{inicio:hoje()}}),
  etiqueta:b=>etiqueta(b.dataset.id),
- atrativo:async b=>{const i=D.iscas[b.dataset.id],a={...i};await grava('iscas',i.id,{...i,atrativo:hoje(),mod:new Date().toISOString()});toast('Atrativo renovado.',()=>grava('iscas',i.id,a).then(()=>render()));render()},
+ atrativo:async b=>{const i=D.iscas[b.dataset.id],a={...i};await grava('iscas',i.id,{...i,atrativo:hoje(),atrativoH:hm(Date.now()),mod:new Date().toISOString()});toast('Atrativo renovado.',()=>grava('iscas',i.id,a).then(()=>render()));render()},
  retirar:async b=>{const i=D.iscas[b.dataset.id],a={...i};await grava('iscas',i.id,{...i,situacao:'retirada',fim:hoje(),mod:new Date().toISOString()});toast('Isca retirada.',()=>grava('iscas',i.id,a).then(()=>render()));render()},
  fundo:b=>{if(b.dataset.v&&!pref('esri'))return A.editEsri();pref('fundo',b.dataset.v);render()},
  editEsri:()=>abreFolha({t:'esri',v:{}}),
@@ -872,7 +905,7 @@ addEventListener('click',async ev=>{
 addEventListener('pointerdown',e=>{const t=e.target.closest?.('[data-tap]');if(t){e.preventDefault();toque(+t.dataset.tap)}});
 addEventListener('keydown',e=>{if(S.cont?.ini&&!S.cont.fim&&/^[123]$/.test(e.key)&&!e.repeat)toque(e.key-1)});
 addEventListener('input',e=>{const k=e.target.dataset?.cl;if(k&&S.cont){(S.cont.man??={})[k]=e.target.value;$('#quadro').innerHTML=quadroH(S.cont)}});
-$('#folha').addEventListener('input',e=>{const f=e.target.dataset.f;if(f&&S.folha){if(f==='coord'){paraGps();S.folha.v.prec=null;const t=$('#gpst');if(t)t.textContent=''}S.folha.v[f]=e.target.value;if(f==='coord')avMuda();$('#ferro').hidden=true}});
+$('#folha').addEventListener('input',e=>{const f=e.target.dataset.f,fq=e.target.dataset.fq;if(fq&&S.folha){const p=(S.folha.v[e.target.dataset.ff]||[]).find(x=>x.k===fq),q=e.target.value.slice(0,16);if(p){if(q){p.q=q;p.qf='voce'}else{delete p.q;delete p.qf}$('#fm-'+fq).textContent=q&&!quandoOk(q)?'Confira a data: ela não será salva.':fonteF(p)}$('#ferro').hidden=true}if(f&&S.folha){if(f==='hora')S.folha.h1=1;if((f==='quando'||f==='instalada')&&!S.folha.edit&&!S.folha.h1&&$('#f-hora')){delete S.folha.v.hora;$('#f-hora').value=e.target.value===hoje()?S.folha.h0:''}if(f==='coord'){paraGps();S.folha.v.prec=null;const t=$('#gpst');if(t)t.textContent=''}S.folha.v[f]=e.target.value;if(f==='coord')avMuda();$('#ferro').hidden=true}});
 $('#folha').addEventListener('close',()=>{paraGps();rasc();S.folha=null});
 $('#folha').addEventListener('submit',async e=>{
  e.preventDefault();const F=S.folha;if(!F)return;const f=FOLHA[F.t](F),b=e.target.querySelector('[type=submit]');
@@ -918,7 +951,7 @@ async function inicia(v){
  if(voltou&&loja)toast(v.por==='bussola'?'Permissão respondida. Toque em medir de novo.':'A página recarregou ao abrir a câmera. O que você digitou voltou; pegue a foto de novo.');
  }catch(e){console.error(e);$('#carga')&&($('#carga').textContent='Não consegui abrir seus registros. Recarregue a página.')}
 }
-self.mel={CEUS,tempoH,declina,lugar,azInfo,csvIscas,fazZip,abreZip,todasFotos,reduz,URLF,ESP,especie,leCoord,metros,rumo,tarefas,poisson,wilson,mais,D,csvEventos,csvColonias,icsTarefas};
+self.mel={leExif,CEUS,tempoH,declina,lugar,azInfo,csvIscas,fazZip,abreZip,todasFotos,reduz,URLF,ESP,especie,leCoord,metros,rumo,tarefas,poisson,wilson,mais,D,csvEventos,csvColonias,icsTarefas};
 const H=self.claude?.hot;H?.snapshot?.(estado);
 H?.ready?H.ready(inicia):inicia(H?.data);
 }

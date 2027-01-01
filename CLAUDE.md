@@ -46,8 +46,9 @@ Coleções (`COL`): `colonias`, `iscas`, `eventos`, `adiados`, `config` (documen
 - Transferência e mudança levam o lugar novo em `dados` (`para`, `local`, `lat`, `lon`, `prec`, `az`, `vira`). Para corrigir o lugar atual, use `gravaLugar()`; para corrigir a isca, a folha `era`
 - Azimute: `{v: graus lidos, r: 'm' magnético | 'g' geográfico, q: data}`. O geográfico é calculado por `declina()` (WMM2025, válido até o fim de 2029). Trocar os coeficientes quando sair o WMM2030
 - Revisão de isca: evento `revisaisca` com `isca` (id) e `colonia` vazia; `dados`: `ocup`, `estado`, `achou`. `revisoes(id)` lista e `ocupada(i)` lê a última. Só `ocupou` cria a colônia. A foto inicial é `foto`, no documento da isca
+- Hora do manejo: `dados.hora` (HH:MM), em todos os tipos menos lembrete; na isca, `hora` (instalação) e `atrativoH`. Pode faltar: só é preenchida sozinha quando a data é hoje (`horaF`)
 - Contagem: `hora` (HH:MM do início), `temp`, `umid`, `vento`, `vento_de` (graus, de onde vem), `rajada`, `chuva` (mm em 15 min), `nuvens` (%), `ceu`; `clima` diz a fonte e `medido` lista o que foi digitado. Sem `clima`, `completaClima()` busca depois, até 85 dias
-- Foto: `{k: código do app, a: id em assets}`. A mesma foto pode estar na revisão e na exibição: só apague o arquivo por `limpaFotos()`, que confere `usada()`
+- Foto: `{k: código do app, a: id em assets}`, mais `q` (AAAA-MM-DDTHH:MM, hora local), `lat`, `lon`, `prec` e as fontes `qf` e `gf`. Ao copiar uma foto, use `metaF()`. A mesma foto pode estar na revisão e na exibição: só apague o arquivo por `limpaFotos()`, que confere `usada()`
 
 ## Regras do código
 
@@ -64,6 +65,7 @@ Coleções (`COL`): `colonias`, `iscas`, `eventos`, `adiados`, `config` (documen
 
 - Chrome recente: `DeviceOrientationEvent.requestPermission(true)` é obrigatório para o norte absoluto, e a resposta pode ser `prompt`. Só `denied` é recusa; sem leitura em 2,5 s, avisar
 - A bússola do celular dá o norte magnético. No Paraná a declinação é de uns −18°, então nunca mostre o valor cru como se fosse geográfico
+- `reduz()` refaz a imagem e apaga os metadados: `leExif()` tem de vir antes. O seletor de fotos do Android costuma retirar a posição; foto tirada na hora usa o GPS. A data do arquivo não serve como hora da foto
 - Abrir a câmera pode fazer o Android recarregar a página: `rasc()` guarda o formulário em `sessionStorage`
 - Na página do Claude, aceitar a permissão de movimento recarrega a página; o mesmo rascunho cobre isso
 - Botão que fica `disabled` perde o foco, e o teclado para de responder no diálogo
